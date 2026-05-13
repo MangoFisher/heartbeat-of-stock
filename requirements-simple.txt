@@ -1,0 +1,24 @@
+# 核心数据处理
+yfinance>=0.2.18
+pandas>=1.5.0
+numpy>=1.24.0
+pandas-ta>=0.3.14b0
+
+# Web框架
+fastapi>=0.104.0
+uvicorn>=0.24.0
+python-multipart>=0.0.6
+
+# 数据验证
+pydantic>=2.5.0
+
+# 工具库
+python-dateutil>=2.8.2
+scipy>=1.11.0
+
+# 可选的音乐处理包（如果安装失败可以跳过）
+# music21>=9.0.0
+# mido>=1.2.10
+# pretty-midi>=0.2.10
+# librosa>=0.10.0
+# pydub>=0.25.1

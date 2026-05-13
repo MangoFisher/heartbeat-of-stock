@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>股票数据声化音乐创作系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 40px;
+            max-width: 800px;
+            width: 100%;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+        }
+
+        .form-group label:has(input[type="checkbox"]) {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+        }
+
+        .form-group label:has(input[type="checkbox"]) input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: #667eea;
+            cursor: pointer;
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            width: 100%;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .result {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .result.show {
+            display: block;
+        }
+
+        .result h3 {
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .section {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .section h4 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .section p {
+            color: #666;
+            line-height: 1.6;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            display: none;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .error.show {
+            display: block;
+        }
+
+        .popular-stocks {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+
+        .stock-tag {
+            background: #667eea;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .stock-tag:hover {
+            background: #5569d0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎵 股票数据声化音乐创作系统</h1>
+            <p>将股票历史数据转化为具有完整音乐结构、情感表达和艺术价值的音乐作品</p>
+        </div>
+
+        <form id="stockForm">
+            <div class="form-group">
+                <label for="symbol">股票代码 (A股)</label>
+                <input type="text" id="symbol" name="symbol" placeholder="例如: 000001, 600519, 300750" required>
+                <div class="popular-stocks">
+                    <span class="stock-tag" onclick="setSymbol('000001')">000001</span>
+                    <span class="stock-tag" onclick="setSymbol('600519')">600519</span>
+                    <span class="stock-tag" onclick="setSymbol('000858')">000858</span>
+                    <span class="stock-tag" onclick="setSymbol('601318')">601318</span>
+                    <span class="stock-tag" onclick="setSymbol('300750')">300750</span>
+                    <span class="stock-tag" onclick="setSymbol('300308')">300308</span>
+                </div>
+                <small style="color: #666; margin-top: 5px; display: block;">
+                    支持A股代码：000001(平安银行)、600519(贵州茅台)、300750(宁德时代)、300308(中际旭创)等
+                </small>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="period">数据周期</label>
+                    <select id="period" name="period">
+                        <option value="1mo">最近1个月</option>
+                        <option value="3mo">最近3个月</option>
+                        <option value="6mo">最近半年</option>
+                        <option value="1y" selected>过去1年</option>
+                        <option value="2y">过去2年</option>
+                        <option value="5y">过去5年</option>
+                        <option value="max">全部历史</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="style">音乐风格</label>
+                    <select id="style" name="style">
+                        <option value="classical">古典音乐</option>
+                        <option value="electronic">电子音乐</option>
+                        <option value="ambient">环境音乐</option>
+                        <option value="jazz">爵士音乐</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" id="generateAudio" name="generateAudio">
+                    生成音频文件（需要较长时间）
+                </label>
+            </div>
+
+            <button type="submit" class="btn" id="analyzeBtn">
+                🎼 开始创作音乐
+            </button>
+        </form>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>正在分析股票数据并创作音乐...</p>
+        </div>
+
+        <div class="error" id="error"></div>
+
+        <div class="result" id="result">
+            <h3>🎵 音乐创作结果</h3>
+            <div id="resultContent"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000/api';
+
+        function setSymbol(symbol) {
+            document.getElementById('symbol').value = symbol;
+        }
+
+        function showLoading() {
+            document.getElementById('loading').classList.add('show');
+            document.getElementById('result').classList.remove('show');
+            document.getElementById('error').classList.remove('show');
+            document.getElementById('analyzeBtn').disabled = true;
+        }
+
+        function hideLoading() {
+            document.getElementById('loading').classList.remove('show');
+            document.getElementById('analyzeBtn').disabled = false;
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('error');
+            errorDiv.textContent = message;
+            errorDiv.classList.add('show');
+        }
+
+        function showResult(data) {
+            const resultDiv = document.getElementById('result');
+            const contentDiv = document.getElementById('resultContent');
+            
+            let html = '';
+            
+            // 显示基本信息
+            html += `
+                <div class="section">
+                    <h4>📊 股票信息</h4>
+                    <p><strong>代码:</strong> ${data.symbol}</p>
+                    <p><strong>数据点数:</strong> ${data.analysis.data_points}</p>
+                    <p><strong>价格范围:</strong> ¥${data.analysis.price_range.min.toFixed(2)} - ¥${data.analysis.price_range.max.toFixed(2)}</p>
+                    <p><strong>平均价格:</strong> ¥${data.analysis.price_range.avg.toFixed(2)}</p>
+                </div>
+            `;
+
+            // 显示音乐段落
+            html += `
+                <div class="section">
+                    <h4>🎼 音乐结构</h4>
+            `;
+            
+            data.analysis.sections.forEach((section, index) => {
+                html += `
+                    <p><strong>段落 ${index + 1}:</strong> ${section.section_type} - ${section.description}</p>
+                    <p><em>时间:</em> ${section.start_date} 到 ${section.end_date}</p>
+                    <p><em>情绪:</em> ${section.mood === 'bright' ? '明亮' : section.mood === 'tense' ? '紧张' : '忧郁'}</p>
+                    <p><em>置信度:</em> ${(section.confidence * 100).toFixed(1)}%</p>
+                    <br>
+                `;
+            });
+            
+            html += `</div>`;
+
+            // 显示音乐动机
+            if (data.analysis.motifs.length > 0) {
+                html += `
+                    <div class="section">
+                        <h4>🎵 音乐动机</h4>
+                `;
+                
+                data.analysis.motifs.forEach((motif, index) => {
+                    const motifType = motif.pattern_type === 'bullish_motif' ? '看涨动机' : '看跌动机';
+                    html += `
+                        <p><strong>动机 ${index + 1}:</strong> ${motifType}</p>
+                        <p><em>时间:</em> ${motif.start_date} 到 ${motif.end_date}</p>
+                        <p><em>音符序列:</em> ${motif.notes.join(', ')}</p>
+                        <br>
+                    `;
+                });
+                
+                html += `</div>`;
+            }
+
+            // 显示市场情绪
+            html += `
+                <div class="section">
+                    <h4>💭 市场情绪</h4>
+                    <p><strong>整体情绪:</strong> ${data.analysis.sentiment.overall_sentiment > 0 ? '积极' : '消极'} (${data.analysis.sentiment.overall_sentiment.toFixed(3)})</p>
+                    <p><strong>波动率情绪:</strong> ${data.analysis.sentiment.volatility_sentiment.toFixed(3)}</p>
+                    <p><strong>上涨天数:</strong> ${data.analysis.sentiment.positive_days}</p>
+                    <p><strong>下跌天数:</strong> ${data.analysis.sentiment.negative_days}</p>
+                </div>
+            `;
+
+            // 显示音乐计划
+            html += `
+                <div class="section">
+                    <h4>🎼 音乐创作计划</h4>
+                    <p><strong>标题:</strong> ${data.music_plan.title}</p>
+                    <p><strong>作曲家:</strong> ${data.music_plan.composer}</p>
+                    <p><strong>整体情绪:</strong> ${data.music_plan.overall_mood === 'bright' ? '明亮' : data.music_plan.overall_mood === 'tense' ? '紧张' : '忧郁'}</p>
+                    <p><strong>预计时长:</strong> ${data.music_plan.estimated_duration.toFixed(1)} 分钟</p>
+                    <p><strong>复杂度:</strong> ${data.music_plan.complexity}</p>
+                </div>
+            `;
+
+            // 显示文件下载链接（如果生成了音频）
+            if (data.files) {
+                html += `
+                    <div class="section">
+                        <h4>📥 文件下载</h4>
+                `;
+                
+                if (data.files.midi) {
+                    html += `
+                        <p><strong>MIDI文件:</strong> <a href="${data.files.midi.download_url}" download="${data.files.midi.filename}" style="color: #667eea;">点击下载</a></p>
+                    `;
+                }
+                
+                if (data.files.audio) {
+                    html += `
+                        <p><strong>音频文件:</strong> <a href="${data.files.audio.download_url}" download="${data.files.audio.filename}" style="color: #667eea;">点击下载</a></p>
+                        <audio controls style="width: 100%; margin-top: 10px;">
+                            <source src="${data.files.audio.download_url}" type="audio/wav">
+                            您的浏览器不支持音频播放
+                        </audio>
+                    `;
+                }
+                
+                html += `</div>`;
+            }
+
+            contentDiv.innerHTML = html;
+            resultDiv.classList.add('show');
+        }
+
+        document.getElementById('stockForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const symbol = document.getElementById('symbol').value.toUpperCase();
+            const period = document.getElementById('period').value;
+            const style = document.getElementById('style').value;
+            const generateAudio = document.getElementById('generateAudio').checked;
+            
+            showLoading();
+            
+            try {
+                // 首先获取股票数据
+                const dataResponse = await fetch(`${API_BASE}/stock/${symbol}/data?period=${period}`);
+                
+                if (!dataResponse.ok) {
+                    throw new Error('获取股票数据失败');
+                }
+                
+                const stockData = await dataResponse.json();
+                
+                // 然后分析音乐结构
+                let analyzeUrl = `${API_BASE}/stock/analyze?symbol=${symbol}&period=${period}&style=${style}`;
+                if (generateAudio) {
+                    analyzeUrl += '&generate_audio=true';
+                }
+                
+                const analyzeResponse = await fetch(analyzeUrl, {
+                    method: 'GET'
+                });
+                
+                if (!analyzeResponse.ok) {
+                    throw new Error('音乐分析失败');
+                }
+                
+                const analysisData = await analyzeResponse.json();
+                
+                hideLoading();
+                showResult(analysisData);
+                
+            } catch (error) {
+                hideLoading();
+                showError(`错误: ${error.message}`);
+            }
+        });
+
+        // 页面加载时的初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            // 检查后端是否可用
+            fetch(`${API_BASE}/health`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('后端服务不可用');
+                    }
+                })
+                .catch(() => {
+                    showError('无法连接到后端服务，请确保服务器正在运行 (python main.py)');
+                });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+# 数据获取和处理
+yfinance
+baostock
+pandas
+numpy
+pandas-ta
+
+# 技术分析
+# talib  # macOS安装困难，使用pandas-ta替代
+
+# 音乐处理
+music21
+mido
+pretty-midi
+fluidsynth
+
+# 音频处理
+librosa
+pydub
+
+# Web框架
+fastapi
+uvicorn
+python-multipart
+
+# 数据验证
+pydantic
+
+# 异步支持
+httpx
+
+# 工具库
+python-dateutil
+scipy
+matplotlib
