@@ -15,7 +15,7 @@ from datetime import datetime
 import logging
 
 from .analyzer import MusicSection, Motif, TechnicalAnalyzer
-from .mapper import MusicMapper
+from .new_composer import NewMusicComposer
 
 
 @dataclass
@@ -473,19 +473,17 @@ class BassLine:
 
 
 class MusicComposer:
-    """音乐作曲器 - 主要的音乐创作控制器"""
-    
+    """音乐作曲器 - 使用新的特征驱动架构"""
+
     def __init__(self):
-        self.orchestral_system = OrchestralSystem()
         self.technical_analyzer = TechnicalAnalyzer()
-        self.music_mapper = MusicMapper()
-        
+        self.new_composer = NewMusicComposer()
         self.logger = logging.getLogger(__name__)
-    
+
     def compose_full_piece(self, stock_data: pd.DataFrame,
                           stock_symbol: str = "STOCK") -> pretty_midi.PrettyMIDI:
         """
-        创作完整的音乐作品 - 事件驱动版本
+        创作完整的音乐作品 - 使用新的音乐生成架构
 
         Args:
             stock_data: 股票数据
@@ -496,84 +494,26 @@ class MusicComposer:
         """
         self.logger.info(f"开始创作 {stock_symbol} 的音乐作品")
 
-        # 1. 技术分析（不清理NaN值，保留dataclass对象）
-        analysis_result = self.technical_analyzer.analyze_stock_data(stock_data, sanitize=False)
-        sections = analysis_result['sections']
-        motifs = analysis_result['motifs']
-        key_levels = analysis_result['key_levels']
-        events = analysis_result.get('events', [])  # 获取事件列表
+        try:
+            # 使用新的作曲器
+            music21_score = self.new_composer.compose(stock_data, stock_symbol)
 
-        self.logger.info(f"识别到 {len(sections)} 个音乐段落, {len(events)} 个关键事件")
+            # 转换为 MIDI
+            midi_data = self._convert_to_midi(music21_score)
 
-        if not sections:
-            self.logger.warning("未识别到任何音乐段落，将使用整体数据创作")
-            # 如果没有段落，使用整个数据创建一个默认段落
-            from .analyzer import MusicSection
-            default_section = MusicSection(
-                section_type='A',
-                mood='bright',
-                start_date=stock_data.index[0],
-                end_date=stock_data.index[-1],
-                confidence=0.5,
-                characteristics={'volatility': 0.5}
-            )
-            sections = [default_section]
+            # 记录信息
+            total_notes = sum(len(inst.notes) for inst in midi_data.instruments)
+            self.logger.info(f"MIDI创作完成: {len(midi_data.instruments)} 个音轨, "
+                           f"{total_notes} 个音符, "
+                           f"时长 {midi_data.get_end_time():.1f} 秒")
+            return midi_data
 
-        # 2. 为每个段落创作音乐
-        all_sections = []
+        except Exception as e:
+            self.logger.error(f"新作曲器失败: {str(e)}")
+            # 可以在这里回退到旧作曲器
+            raise
 
-        for i, section in enumerate(sections):
-            self.logger.info(f"创作第 {i+1} 段: {section.section_type} ({section.mood})")
-
-            # 为每个段落设置对应情绪的速度
-            tempo_range = self.music_mapper.get_tempo_mapping(section.mood)
-            section_tempo = int((tempo_range[0] + tempo_range[1]) / 2)
-            tempo_mark = tempo.MetronomeMark(number=section_tempo)
-            self.logger.info(f"  速度: {section_tempo} BPM")
-
-            # 提取该段落内的事件
-            section_events = [e for e in events
-                            if section.start_date <= e.date <= section.end_date]
-
-            # 创作四声部（传入事件）
-            voices = self.orchestral_system.compose_section(
-                section, stock_data, motifs, section_events
-            )
-
-            # 记录各声部音符数量
-            for voice_name, voice_part in voices.items():
-                self.logger.info(f"  声部 {voice_name}: {len(voice_part.notes)} 个音符")
-
-            # 合并声部
-            section_score = self.orchestral_system.merge_voices(voices)
-
-            # 添加段落间隔（静音）
-            if i > 0:
-                rest = note.Rest()
-                rest.duration.quarterLength = 2.0  # 2拍静音
-                section_score.append(rest)
-
-            all_sections.append(section_score)
-        
-        # 3. 合并所有段落（各段落的 tempo 已在循环中设置）
-        full_score = stream.Stream()
-        full_score.append(meter.TimeSignature('4/4'))
-        full_score.append(Key('C'))
-        
-        # 添加各段落
-        for section_score in all_sections:
-            for element in section_score:
-                full_score.append(element)
-        
-        # 4. 转换为MIDI
-        midi_data = self._convert_to_midi(full_score)
-
-        # 记录MIDI信息
-        total_notes = sum(len(instrument.notes) for instrument in midi_data.instruments)
-        self.logger.info(f"MIDI创作完成: {len(midi_data.instruments)} 个音轨, {total_notes} 个音符, 时长 {midi_data.get_end_time():.1f} 秒")
-        return midi_data
-    
-    def _convert_to_midi(self, music21_score: stream.Stream) -> pretty_midi.PrettyMIDI:
+    def _convert_to_midi(self, music21_score) -> pretty_midi.PrettyMIDI:
         """将music21乐谱转换为pretty_midi对象"""
         import tempfile
         import os
@@ -595,22 +535,22 @@ class MusicComposer:
                 pass
 
         return midi_data
-    
+
     def save_midi_file(self, midi_data: pretty_midi.PrettyMIDI, filename: str):
         """保存MIDI文件"""
         midi_data.write(filename)
         self.logger.info(f"MIDI文件已保存: {filename}")
-    
-    def convert_to_audio(self, midi_data: pretty_midi.PrettyMIDI, 
+
+    def convert_to_audio(self, midi_data: pretty_midi.PrettyMIDI,
                         audio_filename: str, sample_rate: int = 44100):
         """将MIDI转换为音频文件"""
         # 使用默认音源合成音频
         audio_data = midi_data.synthesize(fs=sample_rate)
-        
+
         # 保存为WAV文件
         import soundfile as sf
         sf.write(audio_filename, audio_data, sample_rate)
-        
+
         self.logger.info(f"音频文件已保存: {audio_filename}")
 
 
