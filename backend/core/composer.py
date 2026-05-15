@@ -15,7 +15,7 @@ from datetime import datetime
 import logging
 
 from .analyzer import MusicSection, Motif, TechnicalAnalyzer
-from .synth_composer import BTCRhythmComposer, SynthesizerComposer
+from .synth_composer import SynthesizerComposer
 
 
 @dataclass
