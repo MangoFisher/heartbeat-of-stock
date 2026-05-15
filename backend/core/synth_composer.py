@@ -396,8 +396,18 @@ class BTCComposerV15:
             'octave': octave
         }
 
-    def compose(self, stock_data, stock_symbol: str = "STOCK") -> str:
-        """v15.0: 创作音乐 - 情绪表达版"""
+    def compose(self, stock_data, stock_symbol: str = "STOCK", return_time_mapping: bool = False):
+        """v15.0: 创作音乐 - 情绪表达版
+
+        Args:
+            stock_data: 股票数据DataFrame
+            stock_symbol: 股票代码
+            return_time_mapping: 是否返回时间映射表，默认False保持向后兼容
+
+        Returns:
+            如果return_time_mapping=False: 返回wav文件路径(str)
+            如果return_time_mapping=True: 返回字典{'wav_path': str, 'time_mapping': list}
+        """
         import logging
         logger = logging.getLogger(__name__)
         logger.info(f"BTC v15.0 情绪表达版 {stock_symbol}")
@@ -427,8 +437,9 @@ class BTCComposerV15:
         notes_per_point = 6
         n_points = min(n_points, total_notes // notes_per_point + 1)
 
-        closes = closes[:n_points]
-        trend = trend[:n_points]
+        # 取最近的数据点（最新的股价趋势）
+        closes = closes[-n_points:]
+        trend = trend[-n_points:]
 
         logger.info(f"BTC v15.0: {n_points}数据点, 预计{n_points * notes_per_point}音符")
 
@@ -438,11 +449,17 @@ class BTCComposerV15:
         # 记录情绪变化
         emotion_history = []
 
+        # v15.1: 记录时间映射表
+        time_mapping = []
+
         note_idx = 0
         for i in range(n_points):
             price = closes[i]
             t = trend[i]
             price_position = (price - price_min) / price_range
+
+            # v15.1: 记录这个数据点的起始时间
+            data_point_start_time = note_idx * self.note_interval
 
             for j in range(notes_per_point):
                 beat_pos = j % 4
@@ -504,6 +521,21 @@ class BTCComposerV15:
 
                 note_idx += 1
 
+            # v15.1: 记录这个数据点的时间映射
+            # 数据点i对应的时间范围是从data_point_start_time到note_idx * self.note_interval
+            # 最后一个数据点要包含最后一个音符的完整持续时间
+            if i == n_points - 1:
+                # 最后一个数据点：包含最后一个音符的完整持续时间
+                data_point_end_time = note_idx * self.note_interval + self.note_duration
+            else:
+                data_point_end_time = note_idx * self.note_interval
+            time_mapping.append({
+                'data_index': i,
+                'audio_start_time': round(data_point_start_time, 3),
+                'audio_end_time': round(data_point_end_time, 3),
+                'emotion': params['emotion']  # 记录该数据点的情绪
+            })
+
         # 输出情绪统计
         from collections import Counter
         emotion_counts = Counter(emotion_history)
@@ -526,6 +558,13 @@ class BTCComposerV15:
         sf.write(wav_path, final_audio, self.sample_rate)
 
         logger.info(f"BTC v15.0 保存到: {wav_path}")
+
+        # v15.1: 根据return_time_mapping返回不同格式
+        if return_time_mapping:
+            return {
+                'wav_path': wav_path,
+                'time_mapping': time_mapping
+            }
         return wav_path
 
 
@@ -535,8 +574,18 @@ class SynthesizerComposer:
     def __init__(self, sample_rate: int = 44100):
         self.composer = BTCComposerV15(sample_rate)
 
-    def compose(self, stock_data, stock_symbol: str = "STOCK") -> str:
-        return self.composer.compose(stock_data, stock_symbol)
+    def compose(self, stock_data, stock_symbol: str = "STOCK", return_time_mapping: bool = False):
+        """创作音乐
+
+        Args:
+            stock_data: 股票数据
+            stock_symbol: 股票代码
+            return_time_mapping: 是否返回时间映射表
+
+        Returns:
+            wav路径或包含路径和时间映射的字典
+        """
+        return self.composer.compose(stock_data, stock_symbol, return_time_mapping)
 
 
 if __name__ == '__main__':

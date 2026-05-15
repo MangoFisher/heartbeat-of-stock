@@ -427,6 +427,7 @@
         let stockData = null;
         let audioData = null;
         let currentIndex = 0;
+        let currentProgress = 0; // 浮点型进度，用于平滑移动红点
         let isPlaying = false;
 
         function setSymbol(symbol) {
@@ -493,7 +494,7 @@
                 ctx.fillText(price.toFixed(2), padding - 10, y + 4);
             }
 
-            // 绘制股价线
+            // 绘制股价线和渐变填充
             ctx.strokeStyle = '#667eea';
             ctx.lineWidth = 2;
             ctx.beginPath();
@@ -511,22 +512,7 @@
 
             ctx.stroke();
 
-            // 绘制当前播放位置指示器
-            if (isPlaying && currentIndex < data.length) {
-                const x = padding + (width - 2 * padding) * currentIndex / (data.length - 1);
-                const y = padding + (height - 2 * padding) * (1 - (data[currentIndex].close - minPrice) / priceRange);
-
-                ctx.fillStyle = '#ff6b6b';
-                ctx.beginPath();
-                ctx.arc(x, y, 6, 0, Math.PI * 2);
-                ctx.fill();
-
-                ctx.strokeStyle = 'white';
-                ctx.lineWidth = 2;
-                ctx.stroke();
-            }
-
-            // 绘制渐变填充
+            // 绘制渐变填充（在红线之前）
             ctx.lineTo(width - padding, height - padding);
             ctx.lineTo(padding, height - padding);
             ctx.closePath();
@@ -536,6 +522,43 @@
             gradient.addColorStop(1, 'rgba(102, 126, 234, 0)');
             ctx.fillStyle = gradient;
             ctx.fill();
+
+            // 绘制当前播放位置指示器（平滑移动）
+            if (isPlaying && currentProgress >= 0 && currentProgress < data.length) {
+                // 获取当前浮点索引对应的数据点索引和区间进度
+                const idx1 = Math.floor(currentProgress);
+                const idx2 = Math.min(idx1 + 1, data.length - 1);
+                const t = currentProgress - idx1; // 区间内的进度 (0-1)
+
+                // 线性插值计算 X 坐标
+                const x = padding + (width - 2 * padding) * currentProgress / (data.length - 1);
+
+                // 线性插值计算 Y 坐标（在两个数据点的收盘价之间插值）
+                const price1 = data[idx1].close;
+                const price2 = data[idx2].close;
+                const interpolatedPrice = price1 + (price2 - price1) * t;
+                const y = padding + (height - 2 * padding) * (1 - (interpolatedPrice - minPrice) / priceRange);
+
+                // 绘制红点
+                ctx.fillStyle = '#ff6b6b';
+                ctx.beginPath();
+                ctx.arc(x, y, 6, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // 绘制垂直参考线
+                ctx.strokeStyle = 'rgba(255, 107, 107, 0.3)';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.moveTo(x, padding);
+                ctx.lineTo(x, height - padding);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
         }
 
         // 绘制音频频谱
@@ -606,12 +629,23 @@
             drawSpectrum();
 
             // 更新股价图上的当前位置
-            if (isPlaying && stockData) {
-                currentIndex = Math.floor(
-                    (Date.now() - playStartTime) / (audioPlayer.duration * 1000 / stockData.length)
-                );
-                if (currentIndex >= stockData.length) {
-                    currentIndex = stockData.length - 1;
+            if (isPlaying && stockData && timeMapping) {
+                // 获取当前音频播放时间（秒）
+                const currentTime = (Date.now() - playStartTime) / 1000;
+
+                // 查找当前时间所在的数据点区间
+                const mapping = timeMapping.find(m => currentTime >= m.audio_start_time && currentTime < m.audio_end_time);
+                if (mapping) {
+                    // 计算在该区间内的进度（0-1之间）
+                    const intervalDuration = mapping.audio_end_time - mapping.audio_start_time;
+                    const progressInInterval = (currentTime - mapping.audio_start_time) / intervalDuration;
+                    // 浮点型索引：当前数据点 + 区间内进度
+                    currentProgress = mapping.data_index + progressInInterval;
+                    currentIndex = mapping.data_index;
+                } else if (currentTime >= timeMapping[timeMapping.length - 1].audio_end_time) {
+                    // 如果超过了最后一个时间点，停留在最后一个数据点
+                    currentProgress = timeMapping.length - 1;
+                    currentIndex = timeMapping.length - 1;
                 }
                 drawStockChart(stockData);
             }
@@ -631,6 +665,7 @@
 
         let audioPlayer = document.getElementById('audioPlayer');
         let playStartTime = 0;
+        let timeMapping = null; // 时间映射表，用于同步音频和股价图
 
         // 播放按钮
         document.getElementById('playBtn').addEventListener('click', () => {
@@ -721,10 +756,20 @@
 
                 const analysisData = await analyzeResponse.json();
 
-                // 获取音频文件
+                // 获取音频文件和时间映射
                 if (analysisData.files && analysisData.files.audio) {
                     audioData = `http://localhost:8000${analysisData.files.audio.download_url}`;
                     document.getElementById('playBtn').disabled = false;
+                }
+
+                // 保存时间映射表（方案1：用于同步音频播放和股价图红点）
+                if (analysisData.time_mapping) {
+                    timeMapping = analysisData.time_mapping;
+                    // 只保留与音乐同步的数据点（后端使用最近的数据生成音乐）
+                    if (stockData.length > timeMapping.length) {
+                        stockData = stockData.slice(-timeMapping.length); // 取最近的数据
+                        drawStockChart(stockData); // 重新绘制截断后的图表
+                    }
                 }
 
                 hideLoading();

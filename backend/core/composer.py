@@ -481,20 +481,43 @@ class MusicComposer:
         self.logger = logging.getLogger(__name__)
 
     def compose_full_piece(self, stock_data: pd.DataFrame,
-                          stock_symbol: str = "STOCK") -> str:
+                          stock_symbol: str = "STOCK",
+                          return_time_mapping: bool = False):
         """
         创作合成器音乐 - 类似BTC视频效果
         - 上涨: 锯齿波主音，明亮、强力度、快节奏
         - 下跌: 方波/正弦波，暗淡、弱力度、慢节奏
         - 横盘: 三角波，中性、稳定节奏
+
+        Args:
+            stock_data: 股票数据
+            stock_symbol: 股票代码
+            return_time_mapping: 是否返回时间映射表
+
         Returns:
-            WAV文件路径
+            如果return_time_mapping=False: 返回WAV文件路径
+            如果return_time_mapping=True: 返回字典{'wav_path': str, 'time_mapping': list}
         """
         self.logger.info(f"开始创作合成器音乐 {stock_symbol}")
 
         try:
-            wav_path = self.synth_composer.compose(stock_data, stock_symbol)
+            # v15.1: 支持时间映射
+            result = self.synth_composer.compose(stock_data, stock_symbol, return_time_mapping=True)
+
+            if isinstance(result, dict):
+                wav_path = result['wav_path']
+                time_mapping = result['time_mapping']
+            else:
+                wav_path = result
+                time_mapping = []
+
             self.logger.info(f"合成器音乐创作完成: {wav_path}")
+
+            if return_time_mapping:
+                return {
+                    'wav_path': wav_path,
+                    'time_mapping': time_mapping
+                }
             return wav_path
 
         except Exception as e:

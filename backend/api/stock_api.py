@@ -163,7 +163,11 @@ async def analyze_stock_music_structure(
                 composer = MusicComposer()
                 # 使用analyzer预处理数据
                 preprocessed_data = analyzer._preprocess_data(stock_data.copy())
-                wav_path = composer.compose_full_piece(preprocessed_data, symbol)
+                # v15.1: 获取音频路径和时间映射
+                compose_result = composer.compose_full_piece(preprocessed_data, symbol, return_time_mapping=True)
+
+                wav_path = compose_result['wav_path']
+                time_mapping = compose_result['time_mapping']
 
                 # 保存/注册WAV文件到file_manager
                 audio_path = file_manager.save_wav_file(wav_path, symbol=symbol)
@@ -177,6 +181,10 @@ async def analyze_stock_music_structure(
                         "download_url": f"/api/files/download/{audio_filename}"
                     }
                 }
+
+                # v15.1: 添加时间映射表
+                result["time_mapping"] = time_mapping
+                logger.info(f"时间映射表生成完成: {len(time_mapping)}个数据点")
 
                 logger.info(f"音频文件生成成功: {audio_path}")
 
