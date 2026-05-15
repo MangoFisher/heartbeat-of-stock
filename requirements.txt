@@ -17,6 +17,7 @@ fluidsynth
 # 音频处理
 librosa
 pydub
+soundfile
 
 # Web框架
 fastapi

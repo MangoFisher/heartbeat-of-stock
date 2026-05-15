@@ -15,7 +15,7 @@ from datetime import datetime
 import logging
 
 from .analyzer import MusicSection, Motif, TechnicalAnalyzer
-from .new_composer import NewMusicComposer
+from .synth_composer import BTCRhythmComposer, SynthesizerComposer
 
 
 @dataclass
@@ -473,85 +473,58 @@ class BassLine:
 
 
 class MusicComposer:
-    """音乐作曲器 - 使用新的特征驱动架构"""
+    """音乐作曲器 - 合成器音频驱动"""
 
     def __init__(self):
         self.technical_analyzer = TechnicalAnalyzer()
-        self.new_composer = NewMusicComposer()
+        self.synth_composer = SynthesizerComposer()
         self.logger = logging.getLogger(__name__)
 
     def compose_full_piece(self, stock_data: pd.DataFrame,
-                          stock_symbol: str = "STOCK") -> pretty_midi.PrettyMIDI:
+                          stock_symbol: str = "STOCK") -> str:
         """
-        创作完整的音乐作品 - 使用新的音乐生成架构
-
-        Args:
-            stock_data: 股票数据
-            stock_symbol: 股票代码
-
+        创作合成器音乐 - 类似BTC视频效果
+        - 上涨: 锯齿波主音，明亮、强力度、快节奏
+        - 下跌: 方波/正弦波，暗淡、弱力度、慢节奏
+        - 横盘: 三角波，中性、稳定节奏
         Returns:
-            完整的MIDI对象
+            WAV文件路径
         """
-        self.logger.info(f"开始创作 {stock_symbol} 的音乐作品")
+        self.logger.info(f"开始创作合成器音乐 {stock_symbol}")
 
         try:
-            # 使用新的作曲器
-            music21_score = self.new_composer.compose(stock_data, stock_symbol)
-
-            # 转换为 MIDI
-            midi_data = self._convert_to_midi(music21_score)
-
-            # 记录信息
-            total_notes = sum(len(inst.notes) for inst in midi_data.instruments)
-            self.logger.info(f"MIDI创作完成: {len(midi_data.instruments)} 个音轨, "
-                           f"{total_notes} 个音符, "
-                           f"时长 {midi_data.get_end_time():.1f} 秒")
-            return midi_data
+            wav_path = self.synth_composer.compose(stock_data, stock_symbol)
+            self.logger.info(f"合成器音乐创作完成: {wav_path}")
+            return wav_path
 
         except Exception as e:
-            self.logger.error(f"新作曲器失败: {str(e)}")
-            # 可以在这里回退到旧作曲器
+            self.logger.error(f"合成器音乐作曲失败: {str(e)}")
             raise
 
-    def _convert_to_midi(self, music21_score) -> pretty_midi.PrettyMIDI:
-        """将music21乐谱转换为pretty_midi对象"""
-        import tempfile
+    def save_audio_file(self, wav_path: str, output_filename: str):
+        """复制WAV文件到指定位置"""
+        import shutil
+        import os
+        shutil.copy(wav_path, output_filename)
+        self.logger.info(f"音频文件已保存: {output_filename}")
+
+    def convert_to_mp3(self, wav_path: str, mp3_filename: str, bitrate: str = "192k"):
+        """将WAV转换为MP3 (需要ffmpeg)"""
+        import subprocess
         import os
 
-        # music21 write('midi') 返回临时文件路径，或写入 BytesIO
-        midi_result = music21_score.write('midi')
-
-        if isinstance(midi_result, str) and os.path.exists(midi_result):
-            # 返回的是文件路径
-            midi_data = pretty_midi.PrettyMIDI(midi_result)
-        else:
-            # 返回的是 BytesIO 或其他格式，先保存到临时文件
-            tmp_path = os.path.join(tempfile.gettempdir(), f'_compose_{id(music21_score)}.mid')
-            music21_score.write('midi', fp=tmp_path)
-            midi_data = pretty_midi.PrettyMIDI(tmp_path)
-            try:
-                os.unlink(tmp_path)
-            except Exception:
-                pass
-
-        return midi_data
-
-    def save_midi_file(self, midi_data: pretty_midi.PrettyMIDI, filename: str):
-        """保存MIDI文件"""
-        midi_data.write(filename)
-        self.logger.info(f"MIDI文件已保存: {filename}")
-
-    def convert_to_audio(self, midi_data: pretty_midi.PrettyMIDI,
-                        audio_filename: str, sample_rate: int = 44100):
-        """将MIDI转换为音频文件"""
-        # 使用默认音源合成音频
-        audio_data = midi_data.synthesize(fs=sample_rate)
-
-        # 保存为WAV文件
-        import soundfile as sf
-        sf.write(audio_filename, audio_data, sample_rate)
-
-        self.logger.info(f"音频文件已保存: {audio_filename}")
+        try:
+            subprocess.run([
+                'ffmpeg', '-i', wav_path,
+                '-codec:a', 'libmp3lame',
+                '-b:a', bitrate,
+                '-y', mp3_filename
+            ], check=True, capture_output=True)
+            self.logger.info(f"MP3文件已保存: {mp3_filename}")
+            return True
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            self.logger.warning("ffmpeg未安装，无法转换为MP3")
+            return False
 
 
 class SectionA:

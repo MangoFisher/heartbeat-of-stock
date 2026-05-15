@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException, BackgroundTasks, Query
 from fastapi.responses import FileResponse
 import os
 import tempfile
+import yfinance as yf
 
 from ..models.stock_models import (
     StockDataRequest, MusicGenerationRequest, MusicGenerationResponse,
@@ -99,18 +100,16 @@ async def get_stock_data(
 async def analyze_stock_music_structure(
     symbol: str = Query(..., description="股票代码"),
     period: str = Query("1y", description="数据周期"),
-    style: str = Query("classical", description="音乐风格"),
     generate_audio: bool = Query(False, description="是否生成音频文件")
 ):
     """
     分析股票数据的音乐结构
-    
+
     Args:
         symbol: 股票代码
         period: 数据周期
-        style: 音乐风格
         generate_audio: 是否生成音频文件
-    
+
     Returns:
         音乐分析结果
     """
@@ -160,39 +159,27 @@ async def analyze_stock_music_structure(
         # 如果需要生成音频
         if generate_audio:
             try:
-                # 创作音乐（需要预处理后的数据）
+                # 创作音乐（合成器音频）
                 composer = MusicComposer()
-                # 使用analyzer预处理数据，添加ma5, ma20, ma120等列
+                # 使用analyzer预处理数据
                 preprocessed_data = analyzer._preprocess_data(stock_data.copy())
-                midi_data = composer.compose_full_piece(preprocessed_data, symbol)
-                
-                # 保存文件
-                # 使用模块级共享 file_manager
-                
-                # 保存MIDI
-                midi_filename = f"{symbol}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.mid"
-                midi_path = file_manager.save_midi_file(midi_data, midi_filename)
-                
-                # 转换为音频
-                audio_filename = f"{symbol}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.wav"
-                audio_path = file_manager.convert_to_audio(midi_data, audio_filename)
-                
+                wav_path = composer.compose_full_piece(preprocessed_data, symbol)
+
+                # 保存/注册WAV文件到file_manager
+                audio_path = file_manager.save_wav_file(wav_path, symbol=symbol)
+                audio_filename = os.path.basename(audio_path)
+
                 # 添加文件信息到结果
                 result["files"] = {
-                    "midi": {
-                        "filename": os.path.basename(midi_path),
-                        "path": midi_path,
-                        "download_url": f"/api/files/download/{os.path.basename(midi_path)}"
-                    },
                     "audio": {
-                        "filename": os.path.basename(audio_path),
+                        "filename": audio_filename,
                         "path": audio_path,
-                        "download_url": f"/api/files/download/{os.path.basename(audio_path)}"
+                        "download_url": f"/api/files/download/{audio_filename}"
                     }
                 }
-                
+
                 logger.info(f"音频文件生成成功: {audio_path}")
-                
+
             except Exception as e:
                 logger.warning(f"音频生成失败: {str(e)}")
                 result["audio_error"] = str(e)
@@ -308,7 +295,7 @@ async def download_music_file(task_id: str):
     return FileResponse(
         path=file_path,
         filename=file_info["filename"],
-        media_type="audio/midi"
+        media_type="audio/wav"
     )
 
 
@@ -337,8 +324,8 @@ async def stream_music_file(task_id: str):
     
     return FileResponse(
         path=file_path,
-        filename=f"{task_info['request']['symbol']}_music.mp3",
-        media_type="audio/mpeg"
+        filename=f"{task_info['request']['symbol']}_music.wav",
+        media_type="audio/wav"
     )
 
 
@@ -445,39 +432,33 @@ async def _generate_music_background(task_id: str, request: MusicGenerationReque
         
         # 创建音乐作曲器
         composer = MusicComposer()
-        
+
         # 生成音乐
         task_storage[task_id].update({
-            "message": "正在创作音乐",
+            "message": "正在生成合成器音乐",
             "progress": 50.0
         })
-        
-        midi_data = composer.compose_full_piece(stock_data, request.symbol.value)
-        
-        # 保存MIDI文件
+
+        wav_path = composer.compose_full_piece(stock_data, request.symbol.value)
+
+        # 保存WAV文件
         task_storage[task_id].update({
             "message": "正在保存文件",
             "progress": 80.0
         })
-        
-        # 保存MIDI文件
-        midi_filename = f"{request.symbol.value}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.mid"
-        midi_file_path = file_manager.save_midi_file(midi_data, midi_filename)
-        
-        # 转换为音频文件（可选）
-        audio_file_path = None
-        try:
-            audio_filename = f"{request.symbol.value}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.mp3"
-            audio_file_path = file_manager.convert_to_audio(midi_data, audio_filename)
-        except Exception as e:
-            logger.warning(f"Failed to convert to audio: {str(e)}")
+
+        # 保存WAV文件到管理目录
+        audio_filename = f"{request.symbol.value}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.wav"
+        audio_file_path = file_manager.save_wav_file(wav_path, audio_filename, symbol=request.symbol.value)
+
+        # 完成任务
         
         # 完成任务
         task_storage[task_id].update({
             "status": "completed",
             "message": "音乐生成完成",
             "progress": 100.0,
-            "file_path": midi_file_path,
+            "file_path": audio_file_path,
             "audio_file_path": audio_file_path,
             "result_url": f"/api/music/download/{task_id}",
             "completed_at": datetime.now()

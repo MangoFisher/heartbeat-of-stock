@@ -106,7 +106,8 @@ def _get_media_type(file_type: str) -> str:
     """根据文件类型返回MIME类型"""
     media_types = {
         "midi": "audio/midi",
-        "audio": "audio/mpeg",
+        "audio": "audio/wav",
+        "wav": "audio/wav",
         "package": "application/zip",
         "document": "application/pdf"
     }

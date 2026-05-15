@@ -35,7 +35,65 @@ class FileManager:
         # 文件记录
         self.file_registry = {}
     
-    def save_midi_file(self, midi_data: pretty_midi.PrettyMIDI, filename: str) -> str:
+    def save_wav_file(self, source_path: str, filename: str = None, symbol: str = None) -> str:
+        """
+        保存/注册现有的WAV文件到管理目录
+
+        Args:
+            source_path: 源WAV文件路径
+            filename: 目标文件名（可选，默认使用原文件名）
+            symbol: 股票代码（用于生成文件名）
+
+        Returns:
+            保存的文件路径
+        """
+        try:
+            if not os.path.exists(source_path):
+                raise FileNotFoundError(f"源文件不存在: {source_path}")
+
+            # 生成文件名
+            if filename is None:
+                if symbol:
+                    filename = f"{symbol}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.wav"
+                else:
+                    filename = os.path.basename(source_path)
+
+            if not filename.endswith('.wav'):
+                filename += '.wav'
+
+            unique_filename = f"{uuid.uuid4()}_{filename}"
+            file_path = os.path.join(self.files_dir, unique_filename)
+
+            # 复制文件到管理目录
+            import shutil
+            shutil.copy2(source_path, file_path)
+
+            # 读取音频信息
+            try:
+                audio_data, sample_rate = sf.read(file_path)
+                duration = len(audio_data) / sample_rate if len(audio_data.shape) == 1 else len(audio_data) / sample_rate
+            except Exception:
+                sample_rate = 44100
+                duration = 0
+
+            # 记录文件信息
+            self.file_registry[file_path] = {
+                "filename": unique_filename,
+                "original_name": filename,
+                "file_type": "audio",
+                "created_at": datetime.now(),
+                "file_size": os.path.getsize(file_path),
+                "sample_rate": sample_rate,
+                "duration": duration,
+                "symbol": symbol
+            }
+
+            self.logger.info(f"WAV文件已保存: {file_path}")
+            return file_path
+
+        except Exception as e:
+            self.logger.error(f"保存WAV文件失败: {str(e)}")
+            raise
         """
         保存MIDI文件
         
