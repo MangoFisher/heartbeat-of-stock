@@ -55,6 +55,26 @@
             border: 1px solid rgba(255, 255, 255, 0.1);
         }
 
+        .control-row {
+            display: flex;
+            gap: 20px;
+            align-items: flex-end;
+            flex-wrap: wrap;
+        }
+
+        .control-row .form-group {
+            flex: 1;
+            min-width: 200px;
+            margin-bottom: 0;
+        }
+
+        .control-row .btn {
+            flex: 0 0 auto;
+            width: auto;
+            min-width: 150px;
+            margin-bottom: 0;
+        }
+
         .form-group {
             margin-bottom: 20px;
         }
@@ -113,8 +133,8 @@
         }
 
         .visualization-panel {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
+            display: flex;
+            flex-direction: column;
             gap: 20px;
             margin-bottom: 30px;
         }
@@ -124,6 +144,7 @@
             border-radius: 15px;
             padding: 20px;
             border: 1px solid rgba(255, 255, 255, 0.1);
+            width: 100%;
         }
 
         .chart-title {
@@ -322,6 +343,22 @@
             transition: all 0.1s ease;
             box-shadow: 0 0 10px rgba(255, 107, 107, 0.8);
         }
+
+        .stock-info-panel {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .stock-info-panel .stock-info {
+            display: flex;
+            justify-content: space-around;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            padding: 20px;
+            margin: 0;
+        }
     </style>
 </head>
 <body>
@@ -331,37 +368,26 @@
             <p>将股票历史数据转化为音乐，通过视听结合感受市场律动</p>
         </div>
 
-        <div class="control-panel">
-            <form id="stockForm">
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="symbol">股票代码</label>
-                        <input type="text" id="symbol" name="symbol" placeholder="例如: 300308" required>
-                        <div class="popular-stocks">
-                            <span class="stock-tag" onclick="setSymbol('300308')">300308 中际旭创</span>
-                            <span class="stock-tag" onclick="setSymbol('000001')">000001 平安银行</span>
-                            <span class="stock-tag" onclick="setSymbol('600519')">600519 贵州茅台</span>
-                            <span class="stock-tag" onclick="setSymbol('300750')">300750 宁德时代</span>
-                        </div>
-                    </div>
+        <!-- 1. 股价走势 -->
+        <div class="chart-container" style="margin-bottom: 20px;">
+            <div class="chart-title">
+                <div class="icon">📊</div>
+                股价走势
+            </div>
+            <canvas id="stockChart"></canvas>
+        </div>
 
-                    <div class="form-group">
-                        <label for="period">数据周期</label>
-                        <select id="period" name="period">
-                            <option value="1mo">最近1个月</option>
-                            <option value="3mo">最近3个月</option>
-                            <option value="6mo">最近半年</option>
-                            <option value="1y" selected>过去1年</option>
-                            <option value="2y">过去2年</option>
-                        </select>
-                    </div>
-                </div>
+        <!-- 2. 实时频谱 -->
+        <div class="chart-container" style="margin-bottom: 20px;">
+            <div class="chart-title">
+                <div class="icon">🎵</div>
+                实时频谱
+            </div>
+            <canvas id="audioSpectrum"></canvas>
+        </div>
 
-                <button type="submit" class="btn" id="analyzeBtn">
-                    🎵 生成音乐
-                </button>
-            </form>
-
+        <!-- 3. 股票基本信息 -->
+        <div class="stock-info-panel" style="margin-bottom: 20px;">
             <div class="stock-info" id="stockInfo" style="display: none;">
                 <div class="stock-info-item">
                     <div class="stock-info-label">最新价</div>
@@ -382,24 +408,41 @@
             </div>
         </div>
 
-        <div class="visualization-panel">
-            <div class="chart-container">
-                <div class="chart-title">
-                    <div class="icon">📊</div>
-                    股价走势
-                </div>
-                <canvas id="stockChart"></canvas>
-            </div>
+        <!-- 4. 控制面板（股票代码、周期、生成按钮） -->
+        <div class="control-panel">
+            <form id="stockForm">
+                <div class="control-row">
+                    <div class="form-group">
+                        <label for="symbol">股票代码</label>
+                        <input type="text" id="symbol" name="symbol" placeholder="例如: 300308" required>
+                    </div>
 
-            <div class="chart-container">
-                <div class="chart-title">
-                    <div class="icon">🎵</div>
-                    实时频谱
+                    <div class="form-group">
+                        <label for="period">数据周期</label>
+                        <select id="period" name="period">
+                            <option value="1mo">最近1个月</option>
+                            <option value="3mo">最近3个月</option>
+                            <option value="6mo">最近半年</option>
+                            <option value="1y" selected>过去1年</option>
+                            <option value="2y">过去2年</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn" id="analyzeBtn">
+                        🎵 生成音乐
+                    </button>
                 </div>
-                <canvas id="audioSpectrum"></canvas>
-            </div>
+
+                <div class="popular-stocks">
+                    <span class="stock-tag" onclick="setSymbol('300308')">300308 中际旭创</span>
+                    <span class="stock-tag" onclick="setSymbol('000001')">000001 平安银行</span>
+                    <span class="stock-tag" onclick="setSymbol('600519')">600519 贵州茅台</span>
+                    <span class="stock-tag" onclick="setSymbol('300750')">300750 宁德时代</span>
+                </div>
+            </form>
         </div>
 
+        <!-- 5. 音频播放控制 -->
         <div class="audio-controls">
             <h3>音频播放控制</h3>
             <div class="player-controls">
