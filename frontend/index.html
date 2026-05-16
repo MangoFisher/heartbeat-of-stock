@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>股票数据声化系统</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>股票数据声化系统 v16.3</title>
     <style>
         * {
             margin: 0;
@@ -419,6 +422,9 @@
     </div>
 
     <script>
+        // v16.3: 版本号和缓存清除
+        console.log('Stock Music System v16.3 loaded');
+        console.log('Timestamp:', new Date().toISOString());
         const API_BASE = 'http://localhost:8000/api';
         let audioContext = null;
         let analyser = null;
@@ -462,19 +468,39 @@
 
             const width = canvas.width;
             const height = canvas.height;
-            const padding = 40;
+            const padding = 60; // v16.3: 增加padding给价格标签更多空间
 
-            // 清空画布
+            // 清空画布 - v16.3: 使用clearRect完全清空
+            ctx.clearRect(0, 0, width, height);
+            // 填充背景色
             ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
             ctx.fillRect(0, 0, width, height);
 
+            // v16.3: 调试用 - 绘制边界框
+            ctx.strokeStyle = 'rgba(255, 0, 0, 0.3)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(0, 0, width, height);
+            ctx.strokeRect(padding, padding, width - 2*padding, height - 2*padding);
+
             if (!data || data.length === 0) return;
 
-            // 计算价格范围
+            // 计算价格范围 - v16.2: 添加调试日志
             const prices = data.map(d => d.close);
             const minPrice = Math.min(...prices);
             const maxPrice = Math.max(...prices);
             const priceRange = maxPrice - minPrice || 1;
+
+            // 调试：检查价格类型和范围
+            console.log('Price data:', {
+                min: minPrice,
+                max: maxPrice,
+                range: priceRange,
+                sample: data[0]?.close,
+                sampleType: typeof data[0]?.close,
+                dataLength: data.length,
+                first3: data.slice(0, 3).map(d => d.close),
+                last3: data.slice(-3).map(d => d.close)
+            });
 
             // 绘制网格线
             ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
@@ -486,12 +512,38 @@
                 ctx.lineTo(width - padding, y);
                 ctx.stroke();
 
-                // 价格标签
-                const price = maxPrice - (priceRange * i / 5);
+                // 价格标签 - v16.3: 强制转换为整数避免精度问题
+                const price = Number(maxPrice) - (Number(priceRange) * i / 5);
+                // 根据价格范围动态决定小数位数
+                let decimalPlaces = 2;
+                if (priceRange < 1) decimalPlaces = 4;
+                else if (priceRange < 10) decimalPlaces = 3;
+                else if (priceRange > 1000) decimalPlaces = 0;
+
+                // v16.3: 使用 Math.round 确保整数精度
+                const priceValue = decimalPlaces === 0 ? Math.round(price) : price;
+                const priceText = priceValue.toLocaleString('zh-CN', {
+                    minimumFractionDigits: decimalPlaces,
+                    maximumFractionDigits: decimalPlaces
+                });
+
+                console.log(`Drawing label ${i}: price=${priceText}, raw=${price}, maxPrice=${maxPrice}, range=${priceRange}`);
+
+                // v16.3: 测试 - 在标签位置绘制红色小点，确认位置正确
+                ctx.fillStyle = 'red';
+                ctx.beginPath();
+                ctx.arc(padding - 10, y, 2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // v16.3: 测试 - 绘制文本背景框
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+                const textWidth = ctx.measureText(priceText).width;
+                ctx.fillRect(padding - 10 - textWidth, y - 10, textWidth + 5, 16);
+
                 ctx.fillStyle = '#888';
                 ctx.font = '12px sans-serif';
                 ctx.textAlign = 'right';
-                ctx.fillText(price.toFixed(2), padding - 10, y + 4);
+                ctx.fillText(priceText, padding - 10, y + 4);
             }
 
             // 绘制股价线和渐变填充
@@ -667,7 +719,16 @@
         let playStartTime = 0;
         let timeMapping = null; // 时间映射表，用于同步音频和股价图
 
+        // v16.1: 音频播放结束事件
+        audioPlayer.addEventListener('ended', () => {
+            isPlaying = false;
+            currentProgress = 0;
+            currentIndex = 0;
+            document.getElementById('playBtn').textContent = '▶';
+        });
+
         // 播放按钮
+        let audioSource = null; // v16.1: 缓存音频源，避免重复创建
         document.getElementById('playBtn').addEventListener('click', () => {
             if (!audioData) return;
 
@@ -680,14 +741,17 @@
             } else {
                 audioPlayer.src = audioData;
 
-                // 连接音频到分析器
-                const source = audioContext.createMediaElementSource(audioPlayer);
-                source.connect(analyser);
-                analyser.connect(audioContext.destination);
+                // v16.1: 只创建一次 MediaElementSource
+                if (!audioSource) {
+                    audioSource = audioContext.createMediaElementSource(audioPlayer);
+                    audioSource.connect(analyser);
+                    analyser.connect(audioContext.destination);
+                }
 
                 audioPlayer.play();
                 isPlaying = true;
                 playStartTime = Date.now();
+                currentProgress = 0; // v16.1: 重置播放进度
                 document.getElementById('playBtn').textContent = '⏸';
             }
         });
@@ -708,6 +772,30 @@
 
             showLoading();
 
+            // v16.3: 完全重置所有状态
+            if (isPlaying && audioPlayer) {
+                audioPlayer.pause();
+                isPlaying = false;
+            }
+            currentProgress = 0;
+            currentIndex = 0;
+            audioData = null;
+            timeMapping = null;
+            stockData = null; // 关键：重置 stockData
+            document.getElementById('playBtn').disabled = true;
+            document.getElementById('playBtn').textContent = '▶';
+
+            // 清空股价图
+            const canvas = document.getElementById('stockChart');
+            if (canvas) {
+                const ctx = canvas.getContext('2d');
+                canvas.width = canvas.offsetWidth;
+                canvas.height = canvas.offsetHeight;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+
             try {
                 // 获取股票数据
                 const dataResponse = await fetch(`${API_BASE}/stock/${symbol}/data?period=${period}`);
@@ -718,12 +806,12 @@
 
                 const data = await dataResponse.json();
 
-                // 整理股价数据
+                // 整理股价数据 - v16.2: 确保价格为数字类型
                 stockData = data.prices.close.map((price, i) => ({
                     date: data.dates[i],
-                    close: price,
-                    high: data.prices.high[i],
-                    low: data.prices.low[i]
+                    close: parseFloat(price),
+                    high: parseFloat(data.prices.high[i]),
+                    low: parseFloat(data.prices.low[i])
                 }));
 
                 // 显示股票信息
@@ -742,8 +830,8 @@
                 document.getElementById('lowPrice').textContent = lowPrice.toFixed(2);
                 document.getElementById('stockInfo').style.display = 'flex';
 
-                // 绘制股价图
-                drawStockChart(stockData);
+                // v16.4: 暂不绘制，等截取数据后再绘制
+                // drawStockChart(stockData);
 
                 // 生成音乐
                 const analyzeResponse = await fetch(
@@ -760,6 +848,11 @@
                 if (analysisData.files && analysisData.files.audio) {
                     audioData = `http://localhost:8000${analysisData.files.audio.download_url}`;
                     document.getElementById('playBtn').disabled = false;
+                    // v16.1: 重置播放状态
+                    isPlaying = false;
+                    currentProgress = 0;
+                    currentIndex = 0;
+                    document.getElementById('playBtn').textContent = '▶';
                 }
 
                 // 保存时间映射表（方案1：用于同步音频播放和股价图红点）
@@ -768,8 +861,19 @@
                     // 只保留与音乐同步的数据点（后端使用最近的数据生成音乐）
                     if (stockData.length > timeMapping.length) {
                         stockData = stockData.slice(-timeMapping.length); // 取最近的数据
-                        drawStockChart(stockData); // 重新绘制截断后的图表
+                        // v16.2: 确保截取后的数据是数字类型
+                        stockData = stockData.map(d => ({
+                            date: d.date,
+                            close: parseFloat(d.close),
+                            high: parseFloat(d.high),
+                            low: parseFloat(d.low)
+                        }));
                     }
+                    // v16.4: 统一在这里绘制（无论是否截取都绘制）
+                    drawStockChart(stockData);
+                } else {
+                    // v16.4: 没有时间映射时，绘制完整数据
+                    drawStockChart(stockData);
                 }
 
                 hideLoading();

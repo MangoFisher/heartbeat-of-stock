@@ -1,5 +1,7 @@
 """
-股票数据提供者 - 优先使用 baostock，本地 CSV 作为备用
+股票数据提供者 - 使用 baostock 获取数据，本地CSV作为二级缓存
+数据获取优先级：内存缓存(5分钟) > 本地CSV文件 > baostock查询
+获取成功后同时更新内存缓存和本地CSV文件
 """
 
 import pandas as pd
@@ -23,7 +25,7 @@ DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__
 
 
 class StockDataProvider:
-    """股票数据提供者 - 仅 baostock"""
+    """股票数据提供者 - 缓存(5分钟) > 本地CSV > baostock，同时写入缓存和CSV"""
 
     _instance = None
     _initialized = False
@@ -89,25 +91,96 @@ class StockDataProvider:
         """生成缓存键"""
         return f"{symbol}_{period}"
 
+    def _get_csv_filename(self, symbol: str, period: str) -> str:
+        """生成CSV文件名，格式: 股票代码_日期_周期"""
+        today = datetime.now().strftime('%Y-%m-%d')
+        return f'{symbol}_{today}_{period}.csv'
+
     def _get_cached_data(self, symbol: str, period: str) -> Optional[pd.DataFrame]:
-        """获取缓存数据"""
+        """获取内存缓存数据（5分钟有效）"""
         cache_key = self._get_cache_key(symbol, period)
         if cache_key in self._cache:
             cache_time = self._cache_time.get(cache_key, 0)
             if time.time() - cache_time < self._cache_duration:
-                logging.info(f"使用缓存数据: {symbol} {period}")
+                logging.info(f"使用内存缓存数据: {symbol} {period}")
                 return self._cache[cache_key].copy()
         return None
 
     def _set_cached_data(self, symbol: str, period: str, data: pd.DataFrame):
-        """设置缓存数据"""
+        """设置内存缓存"""
         cache_key = self._get_cache_key(symbol, period)
         self._cache[cache_key] = data.copy()
         self._cache_time[cache_key] = time.time()
 
+    def _save_to_csv(self, symbol: str, period: str, data: pd.DataFrame):
+        """保存数据到本地CSV文件"""
+        try:
+            csv_path = os.path.join(DATA_DIR, self._get_csv_filename(symbol, period))
+            data.to_csv(csv_path)
+            logging.info(f"数据已保存到本地CSV: {csv_path}")
+        except Exception as e:
+            logging.warning(f"保存本地CSV失败: {e}")
+
+    def _get_local_csv_data(self, symbol: str, period: str) -> Optional[pd.DataFrame]:
+        """
+        从本地CSV文件获取数据
+        文件名格式: {symbol}_{YYYYMMDD}_{period}.csv
+        """
+        # 首先尝试新格式文件名
+        csv_filename = self._get_csv_filename(symbol, period)
+        csv_path = os.path.join(DATA_DIR, csv_filename)
+
+        if not os.path.exists(csv_path):
+            # 检查是否存在旧格式的文件（向后兼容）
+            old_csv_path = os.path.join(DATA_DIR, f'{symbol}_{period}.csv')
+            if os.path.exists(old_csv_path):
+                csv_path = old_csv_path
+            else:
+                return None
+
+        try:
+            df = pd.read_csv(csv_path)
+            df['date'] = pd.to_datetime(df['date'])
+            df.set_index('date', inplace=True)
+
+            # 转换数据类型
+            for col in ['Open', 'High', 'Low', 'Close', 'Volume', 'Amount']:
+                if col in df.columns:
+                    df[col] = pd.to_numeric(df[col], errors='coerce')
+
+            logging.info(f"从本地CSV加载 {symbol} {period} 数据: {len(df)} 条")
+            return df
+        except Exception as e:
+            logging.warning(f"读取本地CSV失败: {e}")
+            return None
+
+    def _is_csv_valid_today(self, symbol: str, period: str) -> bool:
+        """
+        检查本地CSV文件是否有效（同一只股票、同一天、同一时间跨度）
+        CSV文件名格式: {symbol}_{YYYY-MM-DD}_{period}.csv
+        """
+        # 生成今天应有的文件名
+        today = datetime.now().strftime('%Y-%m-%d')
+        expected_filename = f'{symbol}_{today}_{period}.csv'
+        csv_path = os.path.join(DATA_DIR, expected_filename)
+
+        if os.path.exists(csv_path):
+            return True
+
+        # 检查是否存在旧格式的文件（向后兼容）
+        old_csv_path = os.path.join(DATA_DIR, f'{symbol}_{period}.csv')
+        if os.path.exists(old_csv_path):
+            # 检查旧文件是否是今天的数据（通过修改时间）
+            file_mtime = datetime.fromtimestamp(os.path.getmtime(old_csv_path))
+            if file_mtime.strftime('%Y-%m-%d') == today:
+                return True
+
+        return False
+
     def get_stock_data(self, symbol: str, period: str = "1y") -> pd.DataFrame:
         """
         获取股票数据
+        优先级: 内存缓存(5分钟) > 本地CSV(同一天) > baostock查询
 
         Args:
             symbol: 股票代码 (如 '000001', '600519')
@@ -115,59 +188,52 @@ class StockDataProvider:
 
         Returns:
             股票数据 DataFrame
+
+        Raises:
+            Exception: 当所有数据源都失败时抛出异常
         """
-        # 检查缓存
+        # 1. 检查内存缓存（5分钟）
         cached_data = self._get_cached_data(symbol, period)
         if cached_data is not None:
             return cached_data
 
-        # 尝试从本地 CSV 获取
+        # 2. 检查本地CSV（同一天的数据）
         try:
-            data = self._get_local_csv_data(symbol)
-            if data is not None and not data.empty:
-                self._set_cached_data(symbol, period, data)
-                return data
-        except Exception as e:
-            logging.debug(f"本地 CSV 获取失败: {e}")
-
-        # 尝试从 baostock 获取
-        if BAOSTOCK_AVAILABLE:
-            baostock_symbol = self._convert_to_baostock_symbol(symbol)
-            for attempt in range(3):
-                try:
-                    data = self._get_baostock_data(baostock_symbol, period)
+            if self._is_csv_valid_today(symbol, period):
+                data = self._get_local_csv_data(symbol, period)
+                if data is not None and not data.empty:
+                    logging.info(f"使用本地CSV数据(今天): {symbol} {period}")
+                    # 更新内存缓存
                     self._set_cached_data(symbol, period, data)
                     return data
-                except Exception as e:
-                    logging.warning(f"baostock 获取数据失败 (尝试 {attempt + 1}/3): {str(e)}")
-                    if attempt < 2:
-                        if self._relogin():
-                            time.sleep(2)
-                            continue
+        except Exception as e:
+            logging.debug(f"本地CSV获取失败: {e}")
 
-        # 如果都失败，使用模拟数据
-        logging.warning(f"所有数据源失败，使用模拟数据: {symbol}")
-        data = self._generate_mock_data(symbol, period)
-        self._set_cached_data(symbol, period, data)
-        return data
+        # 3. 从baostock获取（如果本地CSV不是今天的数据或不存在）
+        if not BAOSTOCK_AVAILABLE:
+            raise Exception("baostock 未安装，无法获取数据")
 
-    def _get_local_csv_data(self, symbol: str) -> Optional[pd.DataFrame]:
-        """从本地 CSV 文件获取数据"""
-        csv_path = os.path.join(DATA_DIR, f'sample_{symbol}.csv')
-        if not os.path.exists(csv_path):
-            return None
+        baostock_symbol = self._convert_to_baostock_symbol(symbol)
+        last_error = None
 
-        df = pd.read_csv(csv_path)
-        df['date'] = pd.to_datetime(df['date'])
-        df.set_index('date', inplace=True)
+        for attempt in range(3):
+            try:
+                data = self._get_baostock_data(baostock_symbol, period)
+                if data is not None and not data.empty:
+                    # 更新内存缓存和本地CSV
+                    self._set_cached_data(symbol, period, data)
+                    self._save_to_csv(symbol, period, data)
+                    return data
+            except Exception as e:
+                last_error = e
+                logging.warning(f"baostock 获取数据失败 (尝试 {attempt + 1}/3): {str(e)}")
+                if attempt < 2:
+                    if self._relogin():
+                        time.sleep(2)
+                        continue
 
-        # 转换数据类型
-        for col in ['Open', 'High', 'Low', 'Close', 'Volume']:
-            if col in df.columns:
-                df[col] = pd.to_numeric(df[col], errors='coerce')
-
-        logging.info(f"从本地 CSV 加载 {symbol} 数据: {len(df)} 条")
-        return df
+        # 所有数据源都失败，抛出异常
+        raise Exception(f"无法获取股票 {symbol} ({period}) 的数据: {last_error}")
 
     def _get_baostock_data(self, baostock_symbol: str, period: str) -> pd.DataFrame:
         """
@@ -290,43 +356,6 @@ class StockDataProvider:
         }
         delta = period_mapping.get(period, timedelta(days=365))
         return end_date - delta
-
-    def _generate_mock_data(self, symbol: str, period: str) -> pd.DataFrame:
-        """生成模拟股票数据"""
-        logging.info(f"生成模拟数据: {symbol} {period}")
-
-        # 根据周期确定数据点数量
-        period_days = {
-            '1d': 1, '5d': 5, '1mo': 30, '3mo': 90,
-            '6mo': 180, '1y': 252, '2y': 504, '5y': 1260
-        }
-        days = period_days.get(period, 252)
-
-        # 生成交易日
-        end_date = datetime.now()
-        dates = pd.date_range(end=end_date, periods=days, freq='B')
-
-        # 使用 symbol 作为种子，保持一致性
-        np.random.seed(hash(symbol) % 2**32)
-
-        # 生成价格走势（随机游走）
-        returns = np.random.randn(days) * 0.02
-        prices = 100 * np.exp(np.cumsum(returns))
-
-        # 生成 OHLC 数据
-        df = pd.DataFrame({
-            'Open': prices * (1 + np.random.randn(days) * 0.01),
-            'High': prices * (1 + np.abs(np.random.randn(days)) * 0.02),
-            'Low': prices * (1 - np.abs(np.random.randn(days)) * 0.02),
-            'Close': prices,
-            'Volume': np.random.randint(1000000, 10000000, days)
-        }, index=dates)
-
-        # 确保 High >= max(Open, Close) >= min(Open, Close) >= Low
-        df['High'] = np.maximum(df['High'], df[['Open', 'Close']].max(axis=1))
-        df['Low'] = np.minimum(df['Low'], df[['Open', 'Close']].min(axis=1))
-
-        return df
 
     def get_available_stocks(self) -> Dict[str, list]:
         """获取可用的股票列表"""
