@@ -695,7 +695,7 @@ class BTCComposerV15:
         # 日收益率转换为百分比阈值
         RISING_THRESHOLD = 0.01   # 1%
         FALLING_THRESHOLD = -0.01  # -1%
-        PEAK_THRESHOLD = 0.02      # 2%
+        PEAK_THRESHOLD = 0.03      # 3%
         CRASH_THRESHOLD = -0.03    # -3%
 
         # 结合短期趋势和长期趋势
