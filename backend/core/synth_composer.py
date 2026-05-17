@@ -676,27 +676,27 @@ class BTCComposerV15:
                                beat_pos: int, note_in_chord: int, consecutive_up: int = 0,
                                prev_emotion: str = 'flat', long_trend: float = 0) -> Dict:
         """
-        v17.1情绪映射系统 - 优化版
+        v17.6情绪映射系统 - 优化版
 
         改进点:
-        1. 使用更敏感的阈值（0.5%日收益率）
+        1. 使用1%阈值（更明显的趋势才触发情绪变化）
         2. 结合短期趋势和长期趋势判断
-        3. 横盘判断更准确（-0.3%到0.3%之间）
+        3. 横盘判断更准确（-1%到1%之间）
 
         情绪状态:
-        - 横盘(flat): trend接近0 (-0.3%到0.3%) -> 低频、安静、稀疏、中性调式
-        - 上升(rising): trend > 0.3% -> 中高频、中等响度、密集、大调
-        - 高潮(peak): 价格高位且趋势强劲 -> 高频、响亮、大调
-        - 爆发(surge): 历史新高且趋势极强 -> 最高频、最响亮、大调+强调
-        - 下降(falling): trend < -0.3% -> 低频、渐弱、小调
-        - 崩盘(crash): 价格低位且趋势极弱 -> 最低频、急促、小调+不协和
+        - 横盘(flat): trend接近0 (-1%到1%) -> 低频、安静、稀疏、中性调式
+        - 上升(rising): trend > 1% -> 中高频、中等响度、密集、大调
+        - 高潮(peak): 趋势>2% -> 高频、响亮、大调
+        - 爆发(surge): 历史新高且趋势>2% -> 最高频、最响亮、大调+强调
+        - 下降(falling): trend < -1% -> 低频、渐弱、小调
+        - 崩盘(crash): 趋势<-3% -> 最低频、急促、小调+不协和
         """
-        # v17.1: 使用更敏感的阈值
+        # v17.6: 调整趋势阈值为1%
         # 日收益率转换为百分比阈值
-        RISING_THRESHOLD = 0.003   # 0.3%
-        FALLING_THRESHOLD = -0.003  # -0.3%
-        PEAK_THRESHOLD = 0.008      # 0.8%
-        CRASH_THRESHOLD = -0.015    # -1.5%
+        RISING_THRESHOLD = 0.01   # 1%
+        FALLING_THRESHOLD = -0.01  # -1%
+        PEAK_THRESHOLD = 0.02      # 2%
+        CRASH_THRESHOLD = -0.03    # -3%
 
         # 结合短期趋势和长期趋势
         combined_trend = trend * 0.7 + long_trend * 0.3
