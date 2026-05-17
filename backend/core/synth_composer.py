@@ -89,8 +89,11 @@ class BTCComposerV15:
 
         # 不同情绪使用不同的谐波结构
         if emotion in ['rising', 'peak', 'surge']:
-            # 上涨：明亮、丰富谐波
-            n_harmonics = 10 if brightness > 600 else 6
+            # 上涨：明亮、丰富谐波，但surge时减少高频谐波避免刺耳
+            if emotion == 'surge':
+                n_harmonics = 7  # v17.6: 从10降到7，减少刺耳感
+            else:
+                n_harmonics = 10 if brightness > 600 else 6
             decay_factor = 1.2
         elif emotion in ['falling', 'crash']:
             # 下跌：暗淡、较少谐波
@@ -722,13 +725,14 @@ class BTCComposerV15:
                 emotion = 'falling'  # 轻微下跌
 
         # v17.5: 亮度映射 - 横盘和下跌时也要有存在感
+        # v17.6: 降低peak和surge的亮度，避免刺耳
         brightness_map = {
             'flat': 350,      # 横盘：中等亮度
             'falling': 300,   # 下跌：中等偏低
             'crash': 200,     # 崩盘：较低亮度
             'rising': 500,
-            'peak': 800,
-            'surge': 1000
+            'peak': 700,      # 从800降到700
+            'surge': 850      # 从1000降到850
         }
         brightness = brightness_map[emotion]
 
@@ -826,7 +830,11 @@ class BTCComposerV15:
         is_strong = (beat_pos == 0) or emotion in ['surge', 'peak', 'crash']
 
         # 根据亮度计算截止频率
-        cutoff_freq = brightness * 2
+        # v17.6: surge时限制最高截止频率，避免刺耳
+        if emotion == 'surge':
+            cutoff_freq = min(brightness * 1.5, 1200)  # 限制在1200Hz
+        else:
+            cutoff_freq = brightness * 2
 
         # v17.0: 谐波增强
         harmonic_boost = 1.3 if emotion == 'surge' else (1.2 if emotion == 'peak' else 1.0)
