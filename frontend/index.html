@@ -530,7 +530,7 @@
         }
 
         // 绘制股价走势图
-        function drawStockChart(data) {
+        function drawStockChart(data, musicStartIndex = 0) {
             const canvas = document.getElementById('stockChart');
             const ctx = canvas.getContext('2d');
 
@@ -640,6 +640,25 @@
             });
 
             ctx.stroke();
+
+            // 绘制音乐对应区间的高亮背景
+            if (musicStartIndex > 0 && musicStartIndex < data.length) {
+                const musicStartX = paddingLeft + (width - paddingLeft - padding) * musicStartIndex / (data.length - 1);
+                const musicEndX = width - padding;
+
+                ctx.fillStyle = 'rgba(102, 126, 234, 0.1)';
+                ctx.fillRect(musicStartX, padding, musicEndX - musicStartX, height - 2 * padding);
+
+                // 绘制起始边界线
+                ctx.strokeStyle = 'rgba(102, 126, 234, 0.5)';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                ctx.moveTo(musicStartX, padding);
+                ctx.lineTo(musicStartX, height - padding);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
 
             // 绘制渐变填充（在红线之前）
             ctx.lineTo(width - padding, height - padding);
@@ -754,6 +773,8 @@
         }
 
         // 动画循环
+        let musicStartIndex = 0; // v17.0: 音乐使用完整数据，从0开始
+
         function animate() {
             drawSpectrum();
 
@@ -762,21 +783,19 @@
                 // 获取当前音频播放时间（秒）
                 const currentTime = (Date.now() - playStartTime) / 1000;
 
-                // 查找当前时间所在的数据点区间
+                // v17.0: 直接根据时间查找对应的数据点索引
+                // timeMapping 中的 data_index 已经是原始数据索引
                 const mapping = timeMapping.find(m => currentTime >= m.audio_start_time && currentTime < m.audio_end_time);
                 if (mapping) {
-                    // 计算在该区间内的进度（0-1之间）
-                    const intervalDuration = mapping.audio_end_time - mapping.audio_start_time;
-                    const progressInInterval = (currentTime - mapping.audio_start_time) / intervalDuration;
-                    // 浮点型索引：当前数据点 + 区间内进度
-                    currentProgress = mapping.data_index + progressInInterval;
+                    // 直接使用 data_index 作为当前进度
+                    currentProgress = mapping.data_index;
                     currentIndex = mapping.data_index;
                 } else if (currentTime >= timeMapping[timeMapping.length - 1].audio_end_time) {
                     // 如果超过了最后一个时间点，停留在最后一个数据点
-                    currentProgress = timeMapping.length - 1;
-                    currentIndex = timeMapping.length - 1;
+                    currentProgress = timeMapping[timeMapping.length - 1].data_index;
+                    currentIndex = timeMapping[timeMapping.length - 1].data_index;
                 }
-                drawStockChart(stockData);
+                drawStockChart(stockData, musicStartIndex);
             }
 
             animationId = requestAnimationFrame(animate);
@@ -957,25 +976,16 @@
                     document.getElementById('playBtn').textContent = '▶';
                 }
 
-                // 保存时间映射表（方案1：用于同步音频播放和股价图红点）
+                // 保存时间映射表（v17.0: 音乐使用完整数据的均匀采样）
                 if (analysisData.time_mapping) {
                     timeMapping = analysisData.time_mapping;
-                    // 只保留与音乐同步的数据点（后端使用最近的数据生成音乐）
-                    if (stockData.length > timeMapping.length) {
-                        stockData = stockData.slice(-timeMapping.length); // 取最近的数据
-                        // v16.2: 确保截取后的数据是数字类型
-                        stockData = stockData.map(d => ({
-                            date: d.date,
-                            close: parseFloat(d.close),
-                            high: parseFloat(d.high),
-                            low: parseFloat(d.low)
-                        }));
-                    }
-                    // v16.4: 统一在这里绘制（无论是否截取都绘制）
-                    drawStockChart(stockData);
+                    // v17.0: 音乐现在使用完整数据的均匀采样，涵盖整个时间段
+                    // 所以 musicStartIndex 为 0，音乐从图表开头开始
+                    musicStartIndex = 0;
+                    drawStockChart(stockData, musicStartIndex);
                 } else {
-                    // v16.4: 没有时间映射时，绘制完整数据
-                    drawStockChart(stockData);
+                    musicStartIndex = 0;
+                    drawStockChart(stockData, 0);
                 }
 
                 hideLoading();
