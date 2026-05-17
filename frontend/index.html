@@ -940,15 +940,23 @@
                 document.getElementById('lowPrice').textContent = lowPrice.toFixed(2);
                 document.getElementById('stockInfo').style.display = 'flex';
 
-                // v16.4: 暂不绘制，等截取数据后再绘制
-                // drawStockChart(stockData);
+                // v17.7: 先绘制股价图，让用户立即看到数据
+                musicStartIndex = 0;
+                drawStockChart(stockData, musicStartIndex);
 
-                // 生成音乐
+                // 更新文件名显示为生成中状态
+                const filenameEl = document.getElementById('audioFilename');
+                filenameEl.textContent = '正在生成音频，请稍候...';
+                filenameEl.classList.add('has-file');
+
+                // v17.7: 异步生成音频，不阻塞股价图显示
                 const analyzeResponse = await fetch(
                     `${API_BASE}/stock/analyze?symbol=${symbol}&period=${period}&generate_audio=true`
                 );
 
                 if (!analyzeResponse.ok) {
+                    filenameEl.textContent = '音频生成失败';
+                    filenameEl.classList.remove('has-file');
                     throw new Error('生成音乐失败');
                 }
 
@@ -956,7 +964,6 @@
 
                 // 获取音频文件和时间映射
                 if (analysisData.files && analysisData.files.audio) {
-                    const symbol = document.getElementById('symbol').value.toUpperCase();
                     const filename = `${symbol}_music.wav`;
                     audioData = `http://localhost:8000${analysisData.files.audio.download_url}`;
 
@@ -982,10 +989,8 @@
                     // v17.0: 音乐现在使用完整数据的均匀采样，涵盖整个时间段
                     // 所以 musicStartIndex 为 0，音乐从图表开头开始
                     musicStartIndex = 0;
-                    drawStockChart(stockData, musicStartIndex);
                 } else {
                     musicStartIndex = 0;
-                    drawStockChart(stockData, 0);
                 }
 
                 hideLoading();
