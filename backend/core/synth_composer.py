@@ -1167,7 +1167,7 @@ class BTCComposerV15:
 
                 # 3. 节奏鼓点 - 始终存在，提供稳定节奏感
                 drum = self.generate_drum_beat(params)
-                mixed += drum * 0.4
+                mixed += drum * 0.65  # v17.6: 再提高心跳节奏音量
 
                 # 4. 弦乐 (根据情绪调整)
                 if n_layers >= 3:
