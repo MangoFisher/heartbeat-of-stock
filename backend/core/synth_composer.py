@@ -1,10 +1,7 @@
 """
-BTC 精准模仿合成器 v15.0 - 情绪表达版
+BTC 精准模仿合成器  - 情绪表达版
 
-v14.0问题:
-情绪表达不明显 - 股价上升/下降/横盘的音乐变化不够清晰
 
-v15.0改进:
 基于BTC视频分析:
 - 0-10s: 低频195Hz, 低能量0.0286, 低起音2.6/秒 (平静)
 - 10-20s: 频谱409Hz, 能量0.0866, 起音5.7/秒 (活跃)
@@ -23,11 +20,12 @@ import soundfile as sf
 from typing import List, Tuple, Dict
 from scipy import signal
 from scipy.signal import find_peaks
+from datetime import datetime
 
 
-class BTCComposerV15:
+class BTCComposer:
     """
-    BTC 视频精准模仿合成器 v15.0
+    BTC 视频精准模仿合成器
     情绪表达 - 亮度/响度/活跃度三重映射
     """
 
@@ -55,7 +53,7 @@ class BTCComposerV15:
         }
 
     def get_chord_notes(self, root: int, chord_type: str = 'major') -> List[int]:
-        """获取和弦音符 - v17.0添加减和弦"""
+        """获取和弦音符 - 添加减和弦"""
         if chord_type == 'major':
             return [root, root + 4, root + 7, root + 12]
         elif chord_type == 'minor':
@@ -68,13 +66,13 @@ class BTCComposerV15:
             return [root, root + 4, root + 7, root + 14]
         elif chord_type == 'maj9':
             return [root, root + 4, root + 7, root + 11, root + 14]
-        elif chord_type == 'diminished':  # v17.0: 减和弦
+        elif chord_type == 'diminished':  # 减和弦
             return [root, root + 3, root + 6, root + 12]
         else:
             return [root, root + 4, root + 7]
 
-    def generate_piano_emotion_v17(self, note: int, params: Dict) -> np.ndarray:
-        """v17.0: 情绪感钢琴 - 增强版"""
+    def generate_piano_emotion(self, note: int, params: Dict) -> np.ndarray:
+        """情绪感钢琴 - 增强版"""
         # 使用统一的 note_duration 确保数组长度一致
         duration = self.note_duration
         n_samples = int(self.sample_rate * duration)
@@ -83,7 +81,7 @@ class BTCComposerV15:
         freq = 440 * (2 ** ((note - 69) / 12))
         phase = 2 * np.pi * freq * t
 
-        # v17.0: 根据情绪调整谐波
+        # 根据情绪调整谐波
         brightness = params.get('brightness', 500)
         emotion = params.get('emotion', 'flat')
 
@@ -91,7 +89,7 @@ class BTCComposerV15:
         if emotion in ['rising', 'peak', 'surge']:
             # 上涨：明亮、丰富谐波，但surge时减少高频谐波避免刺耳
             if emotion == 'surge':
-                n_harmonics = 7  # v17.6: 从10降到7，减少刺耳感
+                n_harmonics = 7  # 从10降到7，减少刺耳感
             else:
                 n_harmonics = 10 if brightness > 600 else 6
             decay_factor = 1.2
@@ -118,7 +116,7 @@ class BTCComposerV15:
         b, a = signal.butter(2, min(cutoff, 8000) / nyquist, btype='low')
         wave = signal.filtfilt(b, a, wave)
 
-        # v17.0: 根据情绪调整包络
+        # 根据情绪调整包络
         envelope = np.ones(n_samples)
         activity = params.get('activity', 4)
 
@@ -160,12 +158,12 @@ class BTCComposerV15:
 
         # 根据目标RMS调整音量
         target_rms = params.get('target_rms', 0.05)
-        volume = target_rms * 25  # v17.5: 提高基础音量
+        volume = target_rms * 25  # 提高基础音量
 
         return wave * envelope * volume
 
-    def generate_sub_bass_v17(self, root: int, params: Dict) -> np.ndarray:
-        """v17.0: Sub-bass - 根据情绪调整"""
+    def generate_sub_bass(self, root: int, params: Dict) -> np.ndarray:
+        """ Sub-bass - 根据情绪调整"""
         # 使用统一的 duration
         duration = self.note_duration
         n_samples = int(self.sample_rate * duration)
@@ -187,7 +185,7 @@ class BTCComposerV15:
         b, a = signal.butter(4, 80 / nyquist, btype='low')
         wave = signal.filtfilt(b, a, wave)
 
-        # v17.0: 根据情绪调整包络
+        # 根据情绪调整包络
         envelope = np.ones(n_samples)
         if emotion == 'crash':
             attack = int(0.05 * self.sample_rate)
@@ -208,10 +206,10 @@ class BTCComposerV15:
             envelope[-release:] = np.linspace(1, 0, release)
 
         target_rms = params.get('target_rms', 0.05)
-        return wave * envelope * target_rms * 15  # v17.5: 调整低音音量
+        return wave * envelope * target_rms * 15  # 调整低音音量
 
-    def generate_strings_v17(self, notes: List[int], params: Dict) -> np.ndarray:
-        """v17.0: 弦乐层 - 根据情绪调整"""
+    def generate_strings(self, notes: List[int], params: Dict) -> np.ndarray:
+        """ 弦乐层 - 根据情绪调整"""
         emotion = params.get('emotion', 'flat')
 
         # 横盘和下跌时弦乐更柔和
@@ -272,8 +270,8 @@ class BTCComposerV15:
         target_rms = params.get('target_rms', 0.05)
         return mixed * envelope * target_rms * 10 * intensity
 
-    def generate_wind_v17(self, note: int, params: Dict) -> np.ndarray:
-        """v17.0: 管乐层 - 根据情绪调整"""
+    def generate_wind(self, note: int, params: Dict) -> np.ndarray:
+        """ 管乐层 - 根据情绪调整"""
         emotion = params.get('emotion', 'flat')
         # 使用统一的 duration
         duration = self.note_duration
@@ -356,8 +354,8 @@ class BTCComposerV15:
         target_rms = params.get('target_rms', 0.05)
         return wave * envelope * target_rms * 8
 
-    def generate_ambience_v17(self, params: Dict) -> np.ndarray:
-        """v17.0: 氛围层 - 根据情绪调整"""
+    def generate_ambience(self, params: Dict) -> np.ndarray:
+        """ 氛围层 - 根据情绪调整"""
         emotion = params.get('emotion', 'flat')
         # 使用统一的 duration
         duration = self.note_duration
@@ -402,7 +400,7 @@ class BTCComposerV15:
         return noise * envelope * target_rms * 5 * intensity
 
     def generate_drum_beat(self, params: Dict) -> np.ndarray:
-        """v17.5: 节奏鼓点 - 始终存在，提供稳定节奏感"""
+        """ 节奏鼓点 - 始终存在，提供稳定节奏感"""
         emotion = params.get('emotion', 'flat')
         activity = params.get('activity', 3)
 
@@ -420,12 +418,12 @@ class BTCComposerV15:
             # 下跌：沉闷的鼓点，低沉但有力
             kick_freq = 40
             kick_decay = 0.2
-            velocity = 1.1  # v17.6: 再提高下跌鼓点音量
+            velocity = 1.1  #  再提高下跌鼓点音量
         else:
             # 横盘：稳定的鼓点，保持律动
             kick_freq = 50
             kick_decay = 0.12
-            velocity = 1.1  # v17.6: 再提高横盘鼓点音量
+            velocity = 1.1  # 再提高横盘鼓点音量
 
         # 生成底鼓音色
         phase = 2 * np.pi * kick_freq * t
@@ -457,229 +455,12 @@ class BTCComposerV15:
 
         return kick * envelope * velocity
 
-    def generate_piano_emotion(self, note: int, params: Dict) -> np.ndarray:
-        """v15.0: 情绪感钢琴"""
-        duration = self.note_duration
-        n_samples = int(self.sample_rate * duration)
-        t = np.arange(n_samples) / self.sample_rate
 
-        freq = 440 * (2 ** ((note - 69) / 12))
-        phase = 2 * np.pi * freq * t
-
-        # 根据情绪调整谐波
-        brightness = params.get('brightness', 500)
-        n_harmonics = 4 if brightness < 400 else 8 if brightness < 800 else 12
-
-        # v16.0: 应用谐波增强
-        harmonic_boost = params.get('harmonic_boost', 1.0)
-        n_harmonics = int(n_harmonics * harmonic_boost)
-
-        wave = np.zeros(n_samples)
-        for n in range(1, n_harmonics + 1):
-            # 亮度越高，高频谐波越强 (v16.0: 增强爆发时的谐波)
-            harmonic_weight = (1.0 / n**0.8) * (1.0 if n < 4 else brightness / 1000) * harmonic_boost
-            wave += harmonic_weight * np.sin(phase * n) * np.exp(-t * n * 1.5)
-
-        # 滤波 - 根据亮度调整截止频率
-        nyquist = self.sample_rate / 2
-        cutoff = params.get('cutoff_freq', 4000)
-        b, a = signal.butter(2, min(cutoff, 8000) / nyquist, btype='low')
-        wave = signal.filtfilt(b, a, wave)
-
-        # 包络 - 根据活跃度调整
-        envelope = np.ones(n_samples)
-        activity = params.get('activity', 4)
-        attack = int(0.01 * self.sample_rate)
-        decay = int(0.08 * self.sample_rate) if activity > 4 else int(0.15 * self.sample_rate)
-        release = int(0.1 * self.sample_rate)
-
-        sustain_level = 0.3 if params.get('is_strong') else 0.15
-
-        attack = min(attack, n_samples // 4)
-        decay = min(decay, n_samples // 4)
-        release = min(release, n_samples - attack - decay)
-
-        if attack > 0:
-            envelope[:attack] = np.linspace(0, 1, attack)
-        if decay > 0:
-            envelope[attack:attack+decay] = np.linspace(1, sustain_level, decay)
-
-        sustain_start = attack + decay
-        sustain_samples = n_samples - sustain_start - release
-        if sustain_samples > 0:
-            envelope[sustain_start:sustain_start+sustain_samples] = sustain_level
-
-        if release > 0:
-            envelope[-release:] = np.linspace(sustain_level, 0, release)
-
-        # 根据目标RMS调整音量
-        target_rms = params.get('target_rms', 0.05)
-        volume = target_rms * 15  # 放大系数
-
-        return wave * envelope * volume
-
-    def generate_strings(self, notes: List[int], intensity: float) -> np.ndarray:
-        """弦乐层 - 宽广持续"""
-        duration = self.note_duration
-        n_samples = int(self.sample_rate * duration)
-
-        mixed = np.zeros(n_samples)
-        for note in notes:
-            freq = 440 * (2 ** ((note - 69) / 12))
-            t = np.arange(n_samples) / self.sample_rate
-
-            # 弦乐: 失谐锯齿波
-            wave = np.zeros(n_samples)
-            for detune in [-0.003, 0, 0.003]:
-                detuned_freq = freq * (1 + detune)
-                phase = 2 * np.pi * detuned_freq * t
-                saw = np.zeros(n_samples)
-                for n in range(1, 6):
-                    saw += (1.0 / n) * np.sin(phase * n) * (0.9 ** n)
-                wave += saw / 3
-
-            # 低通滤波
-            nyquist = self.sample_rate / 2
-            b, a = signal.butter(2, 3000 / nyquist, btype='low')
-            wave = signal.filtfilt(b, a, wave)
-
-            mixed += wave
-
-        mixed = mixed / len(notes)
-
-        # 长包络
-        envelope = np.ones(n_samples)
-        attack = int(0.3 * self.sample_rate)
-        release = int(0.5 * self.sample_rate)
-
-        attack = min(attack, n_samples // 2)
-        release = min(release, n_samples - attack)
-
-        if attack > 0:
-            envelope[:attack] = np.linspace(0, 1, attack)
-        if release > 0:
-            envelope[-release:] = np.linspace(1, 0, release)
-
-        return mixed * envelope * intensity * 0.3
-
-    def generate_wind(self, note: int, intensity: float) -> np.ndarray:
-        """管乐层 - 呼吸感"""
-        duration = self.note_duration
-        n_samples = int(self.sample_rate * duration)
-        t = np.arange(n_samples) / self.sample_rate
-
-        freq = 440 * (2 ** ((note - 69) / 12))
-        phase = 2 * np.pi * freq * t
-
-        # 管乐音色: 方波 + 轻微噪声
-        wave = np.sign(np.sin(phase)) * 0.5
-        for n in range(3, 10, 2):
-            wave += np.sign(np.sin(phase * n)) * (1.0 / n) * 0.3
-
-        # 添加呼吸噪声
-        breath = np.random.randn(n_samples) * 0.05
-        nyquist = self.sample_rate / 2
-        b, a = signal.butter(2, 1000 / nyquist, btype='low')
-        breath = signal.filtfilt(b, a, breath)
-        wave = wave * 0.9 + breath * 0.1
-
-        # 带通滤波
-        b, a = signal.butter(2, [400 / nyquist, 3000 / nyquist], btype='band')
-        wave = signal.filtfilt(b, a, wave)
-
-        # ADSR
-        envelope = np.ones(n_samples)
-        attack = int(0.15 * self.sample_rate)
-        decay = int(0.2 * self.sample_rate)
-        release = int(0.2 * self.sample_rate)
-
-        sustain_level = 0.6
-
-        attack = min(attack, n_samples // 4)
-        decay = min(decay, n_samples // 4)
-        release = min(release, n_samples - attack - decay)
-
-        if attack > 0:
-            envelope[:attack] = np.linspace(0, 1, attack)
-        if decay > 0:
-            envelope[attack:attack+decay] = np.linspace(1, sustain_level, decay)
-
-        sustain_start = attack + decay
-        sustain_samples = n_samples - sustain_start - release
-        if sustain_samples > 0:
-            envelope[sustain_start:sustain_start+sustain_samples] = sustain_level
-
-        if release > 0:
-            envelope[-release:] = np.linspace(sustain_level, 0, release)
-
-        return wave * envelope * intensity * 0.25
-
-    def generate_sub_bass(self, root: int, intensity: float) -> np.ndarray:
-        """Sub-bass层"""
-        duration = self.note_duration
-        n_samples = int(self.sample_rate * duration)
-        t = np.arange(n_samples) / self.sample_rate
-
-        freq = 440 * (2 ** ((root - 69 - 12) / 12))
-        phase = 2 * np.pi * freq * t
-
-        wave = np.sin(phase) * 0.8
-        wave += np.sin(phase * 2) * 0.2
-
-        nyquist = self.sample_rate / 2
-        b, a = signal.butter(4, 80 / nyquist, btype='low')
-        wave = signal.filtfilt(b, a, wave)
-
-        envelope = np.ones(n_samples)
-        attack = int(0.1 * self.sample_rate)
-        release = int(0.3 * self.sample_rate)
-
-        attack = min(attack, n_samples // 3)
-        release = min(release, n_samples - attack)
-
-        if attack > 0:
-            envelope[:attack] = np.linspace(0, 1, attack)
-        if release > 0:
-            envelope[-release:] = np.linspace(1, 0, release)
-
-        return wave * envelope * intensity * 0.35
-
-    def generate_ambience(self, intensity: float) -> np.ndarray:
-        """氛围层"""
-        duration = self.note_duration
-        n_samples = int(self.sample_rate * duration)
-
-        noise = np.random.randn(n_samples)
-        fft = np.fft.rfft(noise)
-        freqs = np.fft.rfftfreq(n_samples, 1/self.sample_rate)
-        freqs[0] = 1
-        pink_filter = 1 / np.sqrt(freqs)
-        fft = fft * pink_filter
-        noise = np.fft.irfft(fft, n_samples)
-
-        nyquist = self.sample_rate / 2
-        b, a = signal.butter(2, 5000 / nyquist, btype='high')
-        noise = signal.filtfilt(b, a, noise)
-
-        envelope = np.ones(n_samples)
-        attack = int(0.5 * self.sample_rate)
-        release = int(1.0 * self.sample_rate)
-
-        attack = min(attack, n_samples // 2)
-        release = min(release, n_samples - attack)
-
-        if attack > 0:
-            envelope[:attack] = np.linspace(0, 1, attack)
-        if release > 0:
-            envelope[-release:] = np.linspace(1, 0, release)
-
-        return noise * envelope * intensity * 0.1
-
-    def map_emotion_params_v17(self, price: float, trend: float, price_position: float,
+    def map_emotion_params(self, price: float, trend: float, price_position: float,
                                beat_pos: int, note_in_chord: int, consecutive_up: int = 0,
                                prev_emotion: str = 'flat', long_trend: float = 0) -> Dict:
         """
-        v17.6情绪映射系统 - 优化版
+        情绪映射系统 - 优化版
 
         改进点:
         1. 使用1%阈值（更明显的趋势才触发情绪变化）
@@ -694,7 +475,7 @@ class BTCComposerV15:
         - 下降(falling): trend < -1% -> 低频、渐弱、小调
         - 崩盘(crash): 趋势<-3% -> 最低频、急促、小调+不协和
         """
-        # v17.6: 调整趋势阈值为1%
+        # 调整趋势阈值为1%
         # 日收益率转换为百分比阈值
         RISING_THRESHOLD = 0.01   # 1%
         FALLING_THRESHOLD = -0.01  # -1%
@@ -724,8 +505,8 @@ class BTCComposerV15:
             else:
                 emotion = 'falling'  # 轻微下跌
 
-        # v17.5: 亮度映射 - 横盘和下跌时也要有存在感
-        # v17.6: 降低peak和surge的亮度，避免刺耳
+        #  亮度映射 - 横盘和下跌时也要有存在感
+        #  降低peak和surge的亮度，避免刺耳
         brightness_map = {
             'flat': 350,      # 横盘：中等亮度
             'falling': 300,   # 下跌：中等偏低
@@ -736,7 +517,7 @@ class BTCComposerV15:
         }
         brightness = brightness_map[emotion]
 
-        # v17.5: 增强响度映射 - 横盘和下跌时也要有存在感
+        #  增强响度映射 - 横盘和下跌时也要有存在感
         loudness_map = {
             'flat': 0.06,     # 横盘：提高音量，保持律动
             'falling': 0.05,  # 下跌：降低但不微弱
@@ -747,7 +528,7 @@ class BTCComposerV15:
         }
         target_rms = loudness_map[emotion]
 
-        # v17.0: 活跃度映射
+        #  活跃度映射
         activity_map = {
             'flat': 3.0,
             'falling': 2.5,
@@ -758,7 +539,7 @@ class BTCComposerV15:
         }
         activity = activity_map[emotion]
 
-        # v17.0: 和弦类型映射（大调vs小调区分）
+        #  和弦类型映射（大调vs小调区分）
         chord_map = {
             'flat': 'major',
             'falling': 'minor',  # 下跌用小调
@@ -769,7 +550,7 @@ class BTCComposerV15:
         }
         chord_type = chord_map[emotion]
 
-        # v17.0: 音高八度映射
+        #  音高八度映射
         if emotion == 'surge':
             octave = 3
         elif emotion == 'peak':
@@ -783,7 +564,7 @@ class BTCComposerV15:
         else:  # crash
             octave = -2  # 崩盘降两个八度
 
-        # v17.0: 乐器层数映射 - 横盘时也要有节奏感
+        #  乐器层数映射 - 横盘时也要有节奏感
         layers_map = {
             'flat': 3,      # 横盘：保持基本节奏（鼓点+低音+主旋律）
             'falling': 4,   # 下跌：增加紧张感
@@ -794,7 +575,7 @@ class BTCComposerV15:
         }
         n_layers = layers_map[emotion]
 
-        # v17.5: 强度增强系数 - 横盘和下跌也要有存在感
+        #  强度增强系数 - 横盘和下跌也要有存在感
         intensity_map = {
             'flat': 1.0,      # 横盘：标准强度
             'falling': 0.9,   # 下跌：轻微降低
@@ -809,7 +590,7 @@ class BTCComposerV15:
         base_note = self.key_root + octave * 12
         chord_notes = self.get_chord_notes(base_note, chord_type)
 
-        # v17.0: 根据情绪调整琶音模式
+        #  根据情绪调整琶音模式
         if emotion == 'surge':
             pattern = [0, 1, 2, 3, 2, 1, 0, 3]
         elif emotion == 'peak':
@@ -826,20 +607,20 @@ class BTCComposerV15:
         note_idx = pattern[note_in_chord % len(pattern)]
         melody_note = chord_notes[note_idx % len(chord_notes)]
 
-        # v17.0: 强弱拍增强
+        #  强弱拍增强
         is_strong = (beat_pos == 0) or emotion in ['surge', 'peak', 'crash']
 
         # 根据亮度计算截止频率
-        # v17.6: surge时限制最高截止频率，避免刺耳
+        #  surge时限制最高截止频率，避免刺耳
         if emotion == 'surge':
             cutoff_freq = min(brightness * 1.5, 1200)  # 限制在1200Hz
         else:
             cutoff_freq = brightness * 2
 
-        # v17.0: 谐波增强
+        #  谐波增强
         harmonic_boost = 1.3 if emotion == 'surge' else (1.2 if emotion == 'peak' else 1.0)
 
-        # v17.0: 情绪平滑过渡
+        #  情绪平滑过渡
         if prev_emotion == emotion:
             transition_factor = 1.0
         else:
@@ -862,142 +643,8 @@ class BTCComposerV15:
             'intensity_boost': intensity_boost * transition_factor
         }
 
-    def map_emotion_params(self, price: float, trend: float, price_position: float,
-                           beat_pos: int, note_in_chord: int, consecutive_up: int = 0,
-                           prev_emotion: str = 'flat') -> Dict:
-        """
-        v16.1情绪映射系统 - 平滑过渡版
-
-        情绪状态:
-        - 横盘(flat): trend接近0 -> 低频、安静、稀疏
-        - 上升(rising): trend > 0 -> 中高频、中等响度、密集
-        - 高潮(peak): 高位上涨 -> 高频、响亮
-        - 爆发(surge): 历史新高 -> 更高频、更响亮
-        - 下降(down): trend < 0 -> 小调、渐弱
-        """
-        # v16.1: 基础情绪判定（更宽松的阈值）
-        if price_position > 0.95 and trend > 0:
-            emotion = 'surge'
-        elif trend > 0.04 or (price_position > 0.8 and trend > 0):
-            emotion = 'peak'
-        elif trend > 0.01:
-            emotion = 'rising'
-        elif trend < -0.06:
-            emotion = 'crash'
-        elif trend < -0.015:
-            emotion = 'falling'
-        else:
-            emotion = 'flat'
-
-        # v16.1: 降低亮度避免刺耳（surge从1400降到1000）
-        brightness_map = {
-            'flat': 200,
-            'falling': 280,
-            'rising': 450,
-            'peak': 700,
-            'surge': 900,
-            'crash': 150
-        }
-        brightness = brightness_map[emotion]
-
-        # v16.1: 平滑响度映射
-        loudness_map = {
-            'flat': 0.03,
-            'falling': 0.05,
-            'rising': 0.07,
-            'peak': 0.10,
-            'surge': 0.12,
-            'crash': 0.04
-        }
-        target_rms = loudness_map[emotion]
-
-        # v16.1: 平滑活跃度
-        activity_map = {
-            'flat': 2.5,
-            'falling': 3.0,
-            'rising': 4.5,
-            'peak': 5.5,
-            'surge': 6.5,
-            'crash': 3.5
-        }
-        activity = activity_map[emotion]
-
-        # v16.0: 和弦类型映射（增加爆发和弦）
-        chord_map = {
-            'flat': 'major',
-            'falling': 'minor',
-            'rising': 'add9',
-            'peak': 'maj7',
-            'surge': 'maj9',  # 爆发：maj9更开阔
-            'crash': 'min7'
-        }
-        chord_type = chord_map[emotion]
-
-        # v16.0: 音高八度映射（爆发和峰值更高）
-        if emotion == 'surge':
-            octave = 3  # 最高
-        elif emotion == 'peak':
-            octave = 2
-        elif emotion == 'rising':
-            octave = 1
-        elif emotion == 'flat':
-            octave = 0
-        elif emotion == 'falling':
-            octave = 0
-        else:  # crash
-            octave = -1
-
-        # v16.0: 乐器层数映射（爆发时全部层+强调）
-        layers_map = {
-            'flat': 2,
-            'falling': 3,
-            'rising': 4,
-            'peak': 5,
-            'surge': 5,       # 爆发：全部+增强
-            'crash': 2
-        }
-        n_layers = layers_map[emotion]
-
-        # 计算根音
-        base_note = self.key_root + octave * 12
-        chord_notes = self.get_chord_notes(base_note, chord_type)
-
-        # v16.0: 根据情绪调整琶音模式（爆发时更激昂）
-        if emotion == 'surge':
-            pattern = [0, 2, 3, 2, 1, 3, 0]  # 更宽的琶音，更有张力
-        elif emotion == 'peak':
-            pattern = [0, 1, 2, 3, 2, 1, 0]
-        else:
-            pattern = [0, 1, 2, 1, 0, 2]
-        note_idx = pattern[note_in_chord % len(pattern)]
-        melody_note = chord_notes[note_idx % len(chord_notes)]
-
-        # v16.0: 强弱拍增强
-        is_strong = (beat_pos == 0) or emotion in ['surge', 'peak']
-
-        # 根据亮度计算截止频率
-        cutoff_freq = brightness * 2
-
-        # v16.1: 降低谐波增强，避免刺耳
-        harmonic_boost = 1.2 if emotion == 'surge' else (1.1 if emotion == 'peak' else 1.0)
-
-        return {
-            'melody_note': melody_note,
-            'chord_notes': chord_notes,
-            'chord_type': chord_type,
-            'emotion': emotion,
-            'brightness': brightness,
-            'target_rms': target_rms,
-            'activity': activity,
-            'n_layers': n_layers,
-            'cutoff_freq': cutoff_freq,
-            'is_strong': is_strong,
-            'octave': octave,
-            'harmonic_boost': harmonic_boost
-        }
-
     def compose(self, stock_data, stock_symbol: str = "STOCK", return_time_mapping: bool = False):
-        """v17.0: 创作音乐 - 使用完整数据、增强情绪表达版
+        """ 创作音乐 - 使用完整数据、增强情绪表达版
 
         改进点:
         1. 使用完整股价数据（而非仅最近数据），均匀采样整个时间段
@@ -1015,12 +662,12 @@ class BTCComposerV15:
         """
         import logging
         logger = logging.getLogger(__name__)
-        logger.info(f"BTC v17.0 完整数据情绪版 {stock_symbol}")
+        logger.info(f"BTC  完整数据情绪版 {stock_symbol}")
 
         closes = stock_data['Close'].astype(float).values
         n_points = len(closes)
 
-        # v17.1: 更敏感的趋势计算
+        #  更敏感的趋势计算
         # 计算日收益率
         returns = np.diff(closes) / closes[:-1]
         returns = np.append(returns, 0)
@@ -1043,20 +690,20 @@ class BTCComposerV15:
         price_max = np.max(closes)
         price_range = price_max - price_min if price_max != price_min else 1
 
-        # v17.0: 音频时长延长至2分钟(120秒)
+        # 音频时长延长至2分钟(120秒)
         max_duration = 120
 
         # 计算总音符数
         total_notes = int(max_duration / self.note_interval)
         notes_per_point = 6
 
-        # v17.1: 采样策略优化 - 保留关键转折点
+        # 采样策略优化 - 保留关键转折点
         if n_points > total_notes // notes_per_point:
             target_points = total_notes // notes_per_point
 
             # 找到关键转折点（使用 find_peaks，更大的距离阈值以保留显著转折点）
             try:
-                # v17.2: 使用更大的距离阈值，只保留显著转折点
+                # 使用更大的距离阈值，只保留显著转折点
                 min_distance = max(10, n_points//30)  # 增加距离阈值
                 peak_indices, _ = find_peaks(closes, distance=min_distance, prominence=np.std(closes)*0.1)
                 valley_indices, _ = find_peaks(-closes, distance=min_distance, prominence=np.std(closes)*0.1)
@@ -1065,7 +712,7 @@ class BTCComposerV15:
             except Exception:
                 key_points = np.array([0, n_points - 1])
 
-            # v17.2: 确保采样点覆盖横盘区域（价格变化小的区域）
+            # 确保采样点覆盖横盘区域（价格变化小的区域）
             # 简单方法：在价格变化率低的区域增加采样点
             try:
                 price_changes = np.abs(np.diff(closes))
@@ -1106,7 +753,7 @@ class BTCComposerV15:
             closes_sampled = closes[sample_indices]
             trend_sampled = trend[sample_indices]
             long_trend_sampled = long_trend[sample_indices]
-            logger.info(f"BTC v17.1: 智能采样 {n_points} -> {len(sample_indices)} 点，关键点{len(key_points)}个")
+            logger.info(f"BTC: 智能采样 {n_points} -> {len(sample_indices)} 点，关键点{len(key_points)}个")
         else:
             closes_sampled = closes
             trend_sampled = trend
@@ -1114,7 +761,7 @@ class BTCComposerV15:
             sample_indices = np.arange(n_points)
 
         n_points = len(closes_sampled)
-        logger.info(f"BTC v17.1: {n_points}数据点, 预计{n_points * notes_per_point}音符")
+        logger.info(f"BTC {n_points}数据点, 预计{n_points * notes_per_point}音符")
 
         total_samples = int(max_duration * self.sample_rate)
         final_audio = np.zeros(total_samples)
@@ -1122,34 +769,34 @@ class BTCComposerV15:
         # 记录情绪变化
         emotion_history = []
 
-        # v15.1: 记录时间映射表
+        # 记录时间映射表
         time_mapping = []
 
         note_idx = 0
-        consecutive_up = 0  # v16.0: 记录连续上涨天数
-        prev_emotion = 'flat'  # v17.0: 记录前一个情绪状态
+        consecutive_up = 0  # 记录连续上涨天数
+        prev_emotion = 'flat'  # 记录前一个情绪状态
 
         for i in range(n_points):
             price = closes_sampled[i]
             t = trend_sampled[i]
-            lt = long_trend_sampled[i]  # v17.1: 长期趋势
+            lt = long_trend_sampled[i]  # 长期趋势
             price_position = (price - price_min) / price_range
 
-            # v16.0: 更新连续上涨计数
+            # 更新连续上涨计数
             if t > 0:
                 consecutive_up += 1
             else:
                 consecutive_up = 0
 
-            # v15.1: 记录这个数据点的起始时间
+            # 记录这个数据点的起始时间
             data_point_start_time = note_idx * self.note_interval
 
             for j in range(notes_per_point):
                 beat_pos = j % 4
                 note_in_chord = j
 
-                # v17.1: 使用情绪映射，传入长期趋势
-                params = self.map_emotion_params_v17(price, t, price_position,
+                # 使用情绪映射，传入长期趋势
+                params = self.map_emotion_params(price, t, price_position,
                                                   beat_pos, note_in_chord, consecutive_up, prev_emotion, lt)
                 prev_emotion = params['emotion']
 
@@ -1162,34 +809,34 @@ class BTCComposerV15:
                 target_samples = int(self.note_duration * self.sample_rate)
                 mixed = np.zeros(target_samples)
 
-                # v17.0: 根据情绪调整乐器强度
+                # 根据情绪调整乐器强度
                 boost = params.get('intensity_boost', 1.0)
 
                 # 1. 钢琴 (主旋律) - 始终存在
-                piano = self.generate_piano_emotion_v17(params['melody_note'], params)
+                piano = self.generate_piano_emotion(params['melody_note'], params)
                 mixed += piano * 0.55 * boost
 
                 # 2. Sub-bass - 始终存在
-                sub_bass = self.generate_sub_bass_v17(params['chord_notes'][0], params)
+                sub_bass = self.generate_sub_bass(params['chord_notes'][0], params)
                 mixed += sub_bass * 0.35
 
                 # 3. 节奏鼓点 - 始终存在，提供稳定节奏感
                 drum = self.generate_drum_beat(params)
-                mixed += drum * 0.65  # v17.6: 再提高心跳节奏音量
+                mixed += drum * 0.65  # 再提高心跳节奏音量
 
                 # 4. 弦乐 (根据情绪调整)
                 if n_layers >= 3:
-                    strings = self.generate_strings_v17(params['chord_notes'], params)
+                    strings = self.generate_strings(params['chord_notes'], params)
                     mixed += strings * 0.25 * boost
 
                 # 5. 管乐 (rising及以上)
                 if n_layers >= 4:
-                    wind = self.generate_wind_v17(params['melody_note'] + 12, params)
+                    wind = self.generate_wind(params['melody_note'] + 12, params)
                     mixed += wind * 0.15 * boost
 
                 # 6. 氛围 (peak和surge)
                 if n_layers >= 5:
-                    ambience = self.generate_ambience_v17(params)
+                    ambience = self.generate_ambience(params)
                     mixed += ambience * 0.08 * boost
 
                 # 叠加
@@ -1202,7 +849,7 @@ class BTCComposerV15:
 
                 note_idx += 1
 
-            # v17.0: 记录时间映射（使用原始数据索引）
+            # 记录时间映射（使用原始数据索引）
             original_idx = sample_indices[i] if len(sample_indices) > i else i
             if i == n_points - 1:
                 data_point_end_time = note_idx * self.note_interval + self.note_duration
@@ -1220,7 +867,7 @@ class BTCComposerV15:
         emotion_counts = Counter(emotion_history)
         logger.info(f"情绪分布: {dict(emotion_counts)}")
 
-        # v17.2: 输出详细的情绪变化序列（用于调试）
+        # 输出详细的情绪变化序列（用于调试）
         emotion_sequence = []
         for i, tm in enumerate(time_mapping[:10]):  # 只输出前10个点
             emotion_sequence.append(f"[{tm['data_index']}:{tm['emotion']}]")
@@ -1237,14 +884,19 @@ class BTCComposerV15:
         if peak > 0:
             final_audio = final_audio / peak * 0.9
 
-        import tempfile
         import os
-        wav_path = os.path.join(tempfile.gettempdir(), f"{stock_symbol}_btcv17.wav")
+        # 使用项目根目录下的outputs目录（基于当前文件位置）
+        current_dir = os.path.dirname(os.path.abspath(__file__))
+        project_root = os.path.dirname(os.path.dirname(current_dir))
+        output_dir = os.path.join(project_root, "outputs")
+        os.makedirs(output_dir, exist_ok=True)
+        timestamp = datetime.now().strftime("%Y-%m-%d-%H:%M:%S")
+        wav_path = os.path.join(output_dir, f"{stock_symbol}_{timestamp}.wav")
         sf.write(wav_path, final_audio, self.sample_rate)
 
-        logger.info(f"BTC v17.0 保存到: {wav_path}")
+        logger.info(f"音乐已保存到: {wav_path}")
 
-        # v17.0: 根据return_time_mapping返回不同格式
+        # 根据return_time_mapping返回不同格式
         if return_time_mapping:
             return {
                 'wav_path': wav_path,
@@ -1254,13 +906,13 @@ class BTCComposerV15:
 
 
 class SynthesizerComposer:
-    """兼容接口 - v17.0"""
+    """兼容接口 - """
 
     def __init__(self, sample_rate: int = 44100):
-        self.composer = BTCComposerV15(sample_rate)
+        self.composer = BTCComposer(sample_rate)
 
     def compose(self, stock_data, stock_symbol: str = "STOCK", return_time_mapping: bool = False):
-        """创作音乐 - v17.0使用完整数据
+        """创作音乐 - 使用完整数据
 
         Args:
             stock_data: 股票数据
@@ -1279,9 +931,9 @@ if __name__ == '__main__':
     import os
 
     print("=" * 60)
-    print("BTC 合成器 v17.0 - 完整数据情绪版")
+    print("BTC 合成器  - 完整数据情绪版")
     print("=" * 60)
-    print("\nv17.0改进:")
+    print("\n改进:")
     print("  1. 使用完整股价数据（而非仅最近数据）")
     print("  2. 音频时长延长至2分钟")
     print("  3. 增强情绪表达：")
@@ -1317,7 +969,7 @@ if __name__ == '__main__':
 
     import soundfile as sf
     audio, sr = sf.read(wav_path)
-    print(f"\n✅ BTC v17.0 已生成!")
+    print(f"\n✅  已生成!")
     print(f"路径: {wav_path}")
     print(f"时长: {len(audio)/sr:.1f}秒")
     print(f"数据点映射: {len(time_mapping)}个")
