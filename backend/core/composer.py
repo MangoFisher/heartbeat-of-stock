@@ -550,73 +550,73 @@ class MusicComposer:
             return False
 
 
-class SectionA:
-    """A段（呈示部）专用创作器"""
+# class SectionA:
+#     """A段（呈示部）专用创作器"""
     
-    def __init__(self):
-        self.music_mapper = MusicMapper()
+#     def __init__(self):
+#         self.music_mapper = MusicMapper()
     
-    def generate_major_section(self, section_data: pd.DataFrame) -> List[note.Note]:
-        """生成大调段落"""
-        # 使用大调五声音阶
-        scale = self.music_mapper._get_scale('major_pentatonic', 'C')
+#     def generate_major_section(self, section_data: pd.DataFrame) -> List[note.Note]:
+#         """生成大调段落"""
+#         # 使用大调五声音阶
+#         scale = self.music_mapper._get_scale('major_pentatonic', 'C')
         
-        # 平滑的旋律轮廓
-        melody_data = section_data['ma20'].dropna()
-        melody_notes = self.music_mapper.map_price_to_melody(melody_data, 'bright')
+#         # 平滑的旋律轮廓
+#         melody_data = section_data['ma20'].dropna()
+#         melody_notes = self.music_mapper.map_price_to_melody(melody_data, 'bright')
         
-        return melody_notes
+#         return melody_notes
     
-    def add_bright_chords(self, section_data: pd.DataFrame) -> List[chord.Chord]:
-        """添加明亮和弦"""
-        short_trend = section_data['ma20'].dropna()
-        long_trend = section_data['ma120'].dropna()
+#     def add_bright_chords(self, section_data: pd.DataFrame) -> List[chord.Chord]:
+#         """添加明亮和弦"""
+#         short_trend = section_data['ma20'].dropna()
+#         long_trend = section_data['ma120'].dropna()
         
-        return self.music_mapper.map_trend_to_harmony(short_trend, long_trend, 'bright')
+#         return self.music_mapper.map_trend_to_harmony(short_trend, long_trend, 'bright')
 
 
-class SectionB:
-    """B段（发展部）专用创作器"""
+# class SectionB:
+#     """B段（发展部）专用创作器"""
     
-    def __init__(self):
-        self.music_mapper = MusicMapper()
+#     def __init__(self):
+#         self.music_mapper = MusicMapper()
     
-    def generate_tense_section(self, section_data: pd.DataFrame) -> List[note.Note]:
-        """生成紧张段落"""
-        # 使用弗里吉亚调式
-        melody_data = section_data['ma20'].dropna()
-        melody_notes = self.music_mapper.map_price_to_melody(melody_data, 'tense')
+#     def generate_tense_section(self, section_data: pd.DataFrame) -> List[note.Note]:
+#         """生成紧张段落"""
+#         # 使用弗里吉亚调式
+#         melody_data = section_data['ma20'].dropna()
+#         melody_notes = self.music_mapper.map_price_to_melody(melody_data, 'tense')
         
-        return melody_notes
+#         return melody_notes
     
-    def add_dissonant_pad(self, section_data: pd.DataFrame) -> List[chord.Chord]:
-        """添加不和谐和声背景"""
-        short_trend = section_data['ma20'].dropna()
-        long_trend = section_data['ma120'].dropna()
+#     def add_dissonant_pad(self, section_data: pd.DataFrame) -> List[chord.Chord]:
+#         """添加不和谐和声背景"""
+#         short_trend = section_data['ma20'].dropna()
+#         long_trend = section_data['ma120'].dropna()
         
-        return self.music_mapper.map_trend_to_harmony(short_trend, long_trend, 'tense')
+#         return self.music_mapper.map_trend_to_harmony(short_trend, long_trend, 'tense')
 
 
-class SectionAprime:
-    """A'段（再现部）专用创作器"""
+# class SectionAprime:
+#     """A'段（再现部）专用创作器"""
     
-    def __init__(self):
-        self.music_mapper = MusicMapper()
+#     def __init__(self):
+#         self.music_mapper = MusicMapper()
     
-    def generate_return_section(self, section_data: pd.DataFrame) -> List[note.Note]:
-        """生成回归段落"""
-        # 根据情绪选择调式
-        avg_return = section_data['Close'].pct_change().mean()
-        mood = 'bright' if avg_return > 0 else 'melancholy'
+#     def generate_return_section(self, section_data: pd.DataFrame) -> List[note.Note]:
+#         """生成回归段落"""
+#         # 根据情绪选择调式
+#         avg_return = section_data['Close'].pct_change().mean()
+#         mood = 'bright' if avg_return > 0 else 'melancholy'
         
-        melody_data = section_data['ma20'].dropna()
-        melody_notes = self.music_mapper.map_price_to_melody(melody_data, mood)
+#         melody_data = section_data['ma20'].dropna()
+#         melody_notes = self.music_mapper.map_price_to_melody(melody_data, mood)
         
-        return melody_notes
+#         return melody_notes
     
-    def add_final_chords(self, section_data: pd.DataFrame, mood: str) -> List[chord.Chord]:
-        """添加最终和弦"""
-        short_trend = section_data['ma20'].dropna()
-        long_trend = section_data['ma120'].dropna()
+#     def add_final_chords(self, section_data: pd.DataFrame, mood: str) -> List[chord.Chord]:
+#         """添加最终和弦"""
+#         short_trend = section_data['ma20'].dropna()
+#         long_trend = section_data['ma120'].dropna()
         
-        return self.music_mapper.map_trend_to_harmony(short_trend, long_trend, mood)
+#         return self.music_mapper.map_trend_to_harmony(short_trend, long_trend, mood)
